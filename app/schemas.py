@@ -16,6 +16,7 @@ DEFAULT_FIELDS: dict[str, Any] = {
     "tax_amount": None,
     "total_amount": None,
     "category": "",
+    "currency": "CNY",
     "payment_method": "",
     "line_items": [],
     "confidence": 0.0,
@@ -106,6 +107,7 @@ def normalize_fields(data: dict[str, Any] | None) -> dict[str, Any]:
         "buyer_name",
         "buyer_tax_id",
         "category",
+        "currency",
         "payment_method",
     ):
         fields[key] = str(fields.get(key) or "").strip()
@@ -131,4 +133,3 @@ def line_items_to_text(items: Any) -> str:
         else:
             rows.append(f"{item['name']} {amount:.2f}")
     return "\n".join(rows)
-

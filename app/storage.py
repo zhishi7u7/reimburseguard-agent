@@ -54,12 +54,6 @@ class Storage:
                     memo TEXT NOT NULL,
                     status TEXT NOT NULL
                 );
-                CREATE TABLE IF NOT EXISTS policy_rules (
-                    id TEXT PRIMARY KEY,
-                    name TEXT NOT NULL,
-                    enabled INTEGER NOT NULL,
-                    config_json TEXT NOT NULL
-                );
                 CREATE TABLE IF NOT EXISTS policy_results (
                     id TEXT PRIMARY KEY,
                     document_id TEXT NOT NULL,
@@ -142,6 +136,20 @@ class Storage:
             "reimbursement_mode": "TEXT NOT NULL DEFAULT 'unset'",
             "reimbursement_mode_source": "TEXT NOT NULL DEFAULT 'auto'",
             "reimbursement_info_json": "TEXT NOT NULL DEFAULT '{}'",
+            "ai_fields_snapshot_json": "TEXT NOT NULL DEFAULT '{}'",
+            "human_edits_json": "TEXT NOT NULL DEFAULT '[]'",
+            "risk_result_json": "TEXT NOT NULL DEFAULT '{}'",
+            "risk_score": "INTEGER NOT NULL DEFAULT 0",
+            "policy_evaluation_id": "TEXT",
+            "employee_id": "TEXT NOT NULL DEFAULT ''",
+            "employee_grade": "TEXT NOT NULL DEFAULT ''",
+            "city_tier": "INTEGER",
+            "evaluation_date": "TEXT",
+            "duplicate_waived": "INTEGER NOT NULL DEFAULT 0",
+            "nights": "REAL",
+            "days": "REAL",
+            "person_count": "INTEGER",
+            "total_reimbursement_amount": "REAL",
         }
         for name, definition in columns.items():
             if name not in existing:
@@ -165,6 +173,10 @@ class Storage:
         source_channel: str = "upload",
         system_notices: list[dict[str, Any]] | None = None,
         status: str | None = None,
+        employee_id: str = "",
+        employee_grade: str = "",
+        city_tier: int | None = None,
+        evaluation_date: str | None = None,
     ) -> dict[str, Any]:
         document_id = uuid.uuid4().hex
         computed_status = status or ("needs_review" if not validation.get("valid") else "ready")
@@ -180,8 +192,8 @@ class Storage:
                     low_confidence_json, policy_status, policy_result_json,
                     processing_stage, source_channel, match_result_json,
                     system_notices_json, reimbursement_mode, reimbursement_mode_source,
-                    reimbursement_info_json
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    reimbursement_info_json, employee_id, employee_grade, city_tier, evaluation_date
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
                     document_id,
@@ -207,6 +219,10 @@ class Storage:
                     "unset",
                     "auto",
                     json.dumps({}, ensure_ascii=False),
+                    str(employee_id or ""),
+                    str(employee_grade or ""),
+                    city_tier,
+                    evaluation_date,
                 ),
             )
         self.record_audit_event(
@@ -231,6 +247,8 @@ class Storage:
         low_confidence_fields: list[str],
         processing_stage: str,
         system_notices: list[dict[str, Any]],
+        ai_fields_snapshot: dict[str, Any] | None = None,
+        risk_result: dict[str, Any] | None = None,
     ) -> dict[str, Any]:
         status = "needs_review" if not validation.get("valid") else "ready"
         if duplicate_of:
@@ -243,7 +261,9 @@ class Storage:
                     duplicate_of = ?, extraction_source = ?, field_confidence_json = ?,
                     field_sources_json = ?, low_confidence_json = ?, policy_status = ?,
                     policy_result_json = ?, processing_stage = ?, match_result_json = ?,
-                    matched_transaction_id = NULL, system_notices_json = ?
+                    matched_transaction_id = NULL, system_notices_json = ?,
+                    ai_fields_snapshot_json = ?, human_edits_json = '[]',
+                    risk_result_json = ?, risk_score = ?, duplicate_waived = 0
                 WHERE id = ?
                 """,
                 (
@@ -261,6 +281,9 @@ class Storage:
                     processing_stage,
                     json.dumps({}, ensure_ascii=False),
                     json.dumps(system_notices, ensure_ascii=False),
+                    json.dumps(normalize_fields(ai_fields_snapshot or fields), ensure_ascii=False),
+                    json.dumps(risk_result or {}, ensure_ascii=False),
+                    int((risk_result or {}).get("risk_score") or 0),
                     document_id,
                 ),
             )
@@ -308,6 +331,8 @@ class Storage:
         field_sources: dict[str, str] | None = None,
         low_confidence_fields: list[str] | None = None,
         processing_stage: str | None = None,
+        human_edits: list[dict[str, Any]] | None = None,
+        risk_result: dict[str, Any] | None = None,
     ) -> dict[str, Any]:
         status = "ready" if validation.get("valid") else "needs_review"
         current = self.get_document(document_id)
@@ -321,6 +346,8 @@ class Storage:
             if low_confidence_fields is not None
             else current.get("low_confidence_fields", [])
         )
+        new_edits = human_edits if human_edits is not None else current.get("human_edits", [])
+        new_risk = risk_result if risk_result is not None else {}
         with self._lock, self.connect() as conn:
             conn.execute(
                 """
@@ -328,7 +355,9 @@ class Storage:
                 SET fields_json = ?, validation_json = ?, status = ?,
                     field_confidence_json = ?, field_sources_json = ?,
                     low_confidence_json = ?, processing_stage = ?,
-                    policy_status = ?, policy_result_json = ?
+                    policy_status = ?, policy_result_json = ?,
+                    human_edits_json = ?, duplicate_waived = 0,
+                    risk_result_json = ?, risk_score = ?
                 WHERE id = ?
                 """,
                 (
@@ -341,6 +370,9 @@ class Storage:
                     new_stage,
                     "unchecked",
                     json.dumps({}, ensure_ascii=False),
+                    json.dumps(new_edits, ensure_ascii=False),
+                    json.dumps(new_risk, ensure_ascii=False),
+                    int(new_risk.get("risk_score") or 0),
                     document_id,
                 ),
             )
@@ -348,7 +380,12 @@ class Storage:
             document_id,
             "fields_updated",
             "人工修正字段并重新校验",
-            {"valid": validation.get("valid"), "processing_stage": new_stage},
+            {
+                "valid": validation.get("valid"),
+                "processing_stage": new_stage,
+                "human_edits": new_edits,
+                "high_risk_edits": [edit for edit in new_edits if edit.get("risk_level") == "high"],
+            },
         )
         return self.get_document(document_id)
 
@@ -370,7 +407,8 @@ class Storage:
                 """
                 UPDATE documents
                 SET duplicate_of = NULL, validation_json = ?, status = ?, processing_stage = ?,
-                    policy_status = ?, policy_result_json = ?
+                    policy_status = ?, policy_result_json = ?,
+                    duplicate_waived = 1, risk_result_json = '{}', risk_score = 0
                 WHERE id = ?
                 """,
                 (
@@ -727,14 +765,24 @@ class Storage:
         return self.get_document(document_id)
 
     def update_document_policy(
-        self, document_id: str, policy_result: dict[str, Any], processing_stage: str
+        self,
+        document_id: str,
+        policy_result: dict[str, Any],
+        processing_stage: str,
+        *,
+        policy_store: Any | None = None,
     ) -> dict[str, Any]:
+        has_risk = bool(policy_result.get("risk_result"))
+        duplicate_value = policy_result.get("duplicate_of") if "duplicate_of" in policy_result else None
         with self._lock, self.connect() as conn:
             conn.execute(
                 """
                 UPDATE documents
                 SET policy_status = ?, policy_result_json = ?, processing_stage = ?,
-                    status = CASE WHEN ? = 'blocked' THEN 'needs_review' ELSE status END
+                    status = CASE WHEN ? = 'blocked' THEN 'needs_review' ELSE status END,
+                    risk_result_json = CASE WHEN ? = 1 THEN ? ELSE risk_result_json END,
+                    risk_score = CASE WHEN ? = 1 THEN ? ELSE risk_score END,
+                    duplicate_of = CASE WHEN ? = 1 THEN ? ELSE duplicate_of END
                 WHERE id = ?
                 """,
                 (
@@ -742,6 +790,12 @@ class Storage:
                     json.dumps(policy_result, ensure_ascii=False),
                     processing_stage,
                     policy_result.get("status"),
+                    1 if has_risk else 0,
+                    json.dumps(policy_result.get("risk_result") or {}, ensure_ascii=False),
+                    1 if has_risk else 0,
+                    int((policy_result.get("risk_result") or {}).get("risk_score") or policy_result.get("risk_score") or 0),
+                    1 if "duplicate_of" in policy_result else 0,
+                    duplicate_value,
                     document_id,
                 ),
             )
@@ -762,8 +816,19 @@ class Storage:
             document_id,
             "policy_checked",
             "政策 Agent 已完成合规校验",
-            policy_result,
+            {
+                **policy_result,
+                "policy_id": policy_result.get("policy_id"),
+                "policy_version": policy_result.get("policy_version"),
+                "clauses": [
+                    item.get("clause_ref")
+                    for item in policy_result.get("matched_rules") or []
+                    if item.get("clause_ref")
+                ],
+            },
         )
+        if policy_store is not None:
+            policy_store.record_evaluation(document_id, policy_result)
         return self.get_document(document_id)
 
     def record_audit_event(
@@ -1042,6 +1107,7 @@ class Storage:
             "expense_records",
             "audit_events",
             "policy_results",
+            "policy_evaluations",
             "documents",
         ]
         deleted: dict[str, int] = {}
@@ -1078,6 +1144,20 @@ class Storage:
             "reimbursement_mode": row["reimbursement_mode"],
             "reimbursement_mode_source": row["reimbursement_mode_source"],
             "reimbursement_info": normalize_reimbursement_info(json.loads(row["reimbursement_info_json"] or "{}")),
+            "ai_fields_snapshot": json.loads(row["ai_fields_snapshot_json"] or "{}"),
+            "human_edits": json.loads(row["human_edits_json"] or "[]"),
+            "risk_result": json.loads(row["risk_result_json"] or "{}"),
+            "risk_score": int(row["risk_score"] or 0),
+            "policy_evaluation_id": row["policy_evaluation_id"],
+            "employee_id": row["employee_id"] or "",
+            "employee_grade": row["employee_grade"] or "",
+            "city_tier": row["city_tier"],
+            "evaluation_date": row["evaluation_date"],
+            "duplicate_waived": bool(row["duplicate_waived"]),
+            "nights": row["nights"],
+            "days": row["days"],
+            "person_count": row["person_count"],
+            "total_reimbursement_amount": row["total_reimbursement_amount"],
         }
 
     def _audit_from_row(self, row: sqlite3.Row) -> dict[str, Any]:

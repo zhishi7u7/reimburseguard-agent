@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from .intelligence import requires_line_item_review
+from .policy_service import evaluate_with_default_policy
 from .schemas import normalize_fields
 
 
@@ -53,7 +53,14 @@ def _normalise_approved_exceptions(items: list[dict[str, Any]] | None) -> list[d
 
 
 def _exception_covers_blocker(blocker: str, exception: dict[str, Any]) -> bool:
-    if exception.get("rule") == "amount_limit" and blocker.startswith("单笔金额超过"):
+    rule = str(exception.get("rule") or "")
+    if rule in {"amount_limit", "single_amount_limit"} and blocker.startswith("单笔金额超过"):
+        return True
+    if rule == "single_amount_limit" and any(
+        str(item.get("rule_key") or "") == "single_amount_limit"
+        and str(item.get("detail") or "") == blocker
+        for item in exception.get("matched_rules") or []
+    ):
         return True
     return blocker in (exception.get("blockers") or [])
 
@@ -70,12 +77,18 @@ def apply_approved_policy_exceptions(
     blockers = [str(item) for item in result.get("blockers") or []]
     warnings = [str(item) for item in result.get("warnings") or []]
     explanations = [str(item) for item in result.get("explanations") or []]
+    matched_rules = [dict(item) for item in result.get("matched_rules") or []]
     remaining_blockers: list[str] = []
     waived_blockers: list[str] = []
 
     for blocker in blockers:
-        if any(_exception_covers_blocker(blocker, exception) for exception in approved):
+        covering = next((exception for exception in approved if _exception_covers_blocker(blocker, exception)), None)
+        if covering:
             waived_blockers.append(blocker)
+            for item in matched_rules:
+                if str(item.get("detail") or "") == blocker and not item.get("waived"):
+                    item["waived"] = True
+                    item["waived_reason"] = covering.get("reason") or ""
         else:
             remaining_blockers.append(blocker)
 
@@ -88,6 +101,8 @@ def apply_approved_policy_exceptions(
     result["blockers"] = _dedupe(remaining_blockers)
     result["warnings"] = _dedupe(warnings)
     result["explanations"] = _dedupe(explanations)
+    if matched_rules:
+        result["matched_rules"] = matched_rules
     result["approved_exceptions"] = approved
     if result["blockers"]:
         result["status"] = "blocked"
@@ -136,72 +151,19 @@ def evaluate_policy(
     reimbursement_mode: str = "unset",
     reimbursement_info: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
-    data = normalize_fields(fields)
-    mode = normalize_reimbursement_mode(reimbursement_mode)
-    reimbursement_data = normalize_reimbursement_info(reimbursement_info)
-    blockers: list[str] = []
-    warnings: list[str] = list(validation.get("warnings", []))
-    explanations: list[str] = []
-
-    for error in validation.get("errors", []):
-        blockers.append(error)
-    if duplicate_of:
-        blockers.append("疑似重复报销")
-        explanations.append(f"当前票据与历史记录 {duplicate_of} 命中重复规则")
-
-    total = data.get("total_amount") or 0.0
-    if total > DEFAULT_AMOUNT_LIMIT:
-        blockers.append(f"单笔金额超过 {DEFAULT_AMOUNT_LIMIT:.2f} 元")
-    category_limit = CATEGORY_LIMITS.get(data["category"])
-    if category_limit is not None and total > category_limit:
-        warnings.append(f"{data['category']} 类金额超过建议阈值 {category_limit:.2f} 元")
-
-    matched = bool(match_result and match_result.get("matched"))
-    if mode == "corporate":
-        if matched:
-            explanations.append("企业卡核销：已按商户、日期、金额匹配企业卡交易")
-        else:
-            blockers.append("企业卡核销需匹配到企业卡交易记录")
-    elif mode == "personal":
-        explanations.append("个人垫付：无需匹配企业卡交易")
-        if not reimbursement_info_complete(reimbursement_data):
-            blockers.append("个人垫付需填写报销人与收款账户信息")
-    elif match_result and not matched:
-        warnings.append("未匹配企业卡交易")
-    elif matched:
-        explanations.append("已按商户、日期、金额匹配企业卡交易")
-
-    confidence = field_confidence or {}
-    critical_low = [
-        key for key in ("seller_name", "issue_date", "total_amount", "category")
-        if confidence.get(key, 1.0) < 0.6
-    ]
-    if critical_low:
-        warnings.append("关键字段置信度偏低，需要人工复核")
-    if requires_line_item_review(data) and confidence.get("line_items", 1.0) < 0.6:
-        warnings.append("明细项目置信度偏低，需要人工复核")
-
-    status = "pass"
-    if warnings:
-        status = "warning"
-    if blockers:
-        status = "blocked"
-    result = {
-        "status": status,
-        "blockers": _dedupe(blockers),
-        "warnings": _dedupe(warnings),
-        "explanations": _dedupe(explanations),
-        "rules": [
-            "重复票据拦截",
-            "金额上限校验",
-            "类别阈值提醒",
-            "企业卡交易匹配",
-            "报销模式校验",
-            "关键字段置信度分流",
-        ],
-        "reimbursement_mode": mode,
-        "reimbursement_info_complete": reimbursement_info_complete(reimbursement_data),
-    }
+    result = evaluate_with_default_policy(
+        fields,
+        validation,
+        duplicate_of=duplicate_of,
+        match_result=match_result,
+        field_confidence=field_confidence,
+        reimbursement_mode=reimbursement_mode,
+        reimbursement_info=reimbursement_info,
+    )
+    result["reimbursement_mode"] = normalize_reimbursement_mode(reimbursement_mode)
+    result["reimbursement_info_complete"] = reimbursement_info_complete(
+        normalize_reimbursement_info(reimbursement_info)
+    )
     return apply_approved_policy_exceptions(result, approved_exceptions)
 
 

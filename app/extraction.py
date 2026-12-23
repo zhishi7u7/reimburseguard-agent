@@ -98,8 +98,9 @@ def fallback_extract_fields(text: str) -> dict[str, Any]:
     seller_name = _search(
         r"(?:销售方名称|销售方|商户名称|商户|店名)\s*[：:]\s*([^\n]+)", compact
     )
-    buyer_name = _search(r"(?:购买方名称|购买方|报销人)\s*[：:]\s*([^\n]+)", compact)
+    buyer_name = _search(r"(?:购买方名称|购买方)\s*[：:]\s*([^\n]+)", compact)
     buyer_tax_id = _search(r"(?:纳税人识别号|税号)\s*[：:]\s*([A-Z0-9]+)", compact)
+    currency = _search(r"(?:币种|货币)\s*[：:]\s*([A-Za-z\u4e00-\u9fff¥￥]+)", compact) or "CNY"
     item_name = _extract_line_item_name(compact)
 
     total = _search_money(
@@ -138,12 +139,13 @@ def fallback_extract_fields(text: str) -> dict[str, Any]:
             "tax_amount": tax,
             "total_amount": total,
             "category": _infer_category(compact),
+            "currency": currency.upper(),
             "payment_method": _search(r"(?:支付方式|付款方式)\s*[：:]\s*([^\n]+)", compact),
             "line_items": [{"name": item_name, "amount": total}] if item_name else [],
         }
     )
 
-    filled = sum(1 for key, value in fields.items() if key not in {"notes", "line_items"} and value)
+    filled = sum(1 for key, value in fields.items() if key not in {"notes", "line_items", "currency"} and value)
     if fields["line_items"]:
         filled += 1
     fields["confidence"] = min(0.9, round(0.25 + filled / 18, 2))

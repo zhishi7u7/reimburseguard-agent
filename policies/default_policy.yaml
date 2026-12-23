@@ -1,0 +1,127 @@
+id: policy-default-v1
+name: ReimburseGuard 默认费用报销政策
+version: "1.0.0"
+status: active
+effective_from: "2026-01-01"
+effective_to: "2027-12-31"
+source_doc: policies/default_policy.yaml
+notes: >-
+  默认演示政策，覆盖单笔上限、一线城市 P5-P6 住宿标准、类别阈值、
+  大额专项审批、超期提交、重复报销、允许类别与高风险阈值。
+rules:
+  - rule_key: duplicate_expense
+    type: duplicate_policy
+    scope: {}
+    condition: {}
+    effect: block
+    message_template: "疑似重复报销"
+    clause_ref: "第 7.1 条 同一票据及相关凭证不得重复报销"
+    priority: 110
+    enabled: true
+
+  - rule_key: single_amount_limit
+    type: amount_limit
+    scope: {}
+    condition:
+      limit: 2000
+      per: transaction
+    effect: block
+    message_template: "单笔金额超过 {limit:.2f} 元"
+    clause_ref: "第 3.2 条 单笔报销超过 2000 元需专项审批"
+    priority: 100
+    enabled: true
+
+  - rule_key: lodging_first_tier_p5_p6
+    type: amount_limit
+    scope:
+      category: 差旅住宿
+      city_tier: 1
+      grade: [P5, P6]
+    condition:
+      limit: 600
+      per: night
+    effect: block
+    message_template: "一线城市 P5-P6 住宿超过 {limit:.2f} 元/晚（实际 {actual:.2f} 元/晚）"
+    clause_ref: "第 4.1 条 一线城市住宿标准 600 元/晚"
+    priority: 96
+    enabled: true
+
+  - rule_key: meal_category_threshold
+    type: category_threshold
+    scope:
+      category: 餐饮
+    condition:
+      threshold: 300
+    effect: warn
+    message_template: "{category} 类金额超过建议阈值 {threshold:.2f} 元"
+    clause_ref: "第 5.3 条 餐饮报销超过 300 元需补充事由"
+    priority: 80
+    enabled: true
+
+  - rule_key: transport_category_threshold
+    type: category_threshold
+    scope:
+      category: 交通出行
+    condition:
+      threshold: 800
+    effect: warn
+    message_template: "{category} 类金额超过建议阈值 {threshold:.2f} 元"
+    clause_ref: "第 5.4 条 交通出行报销超过 800 元需补充行程说明"
+    priority: 79
+    enabled: true
+
+  - rule_key: office_category_threshold
+    type: category_threshold
+    scope:
+      category: 办公/云服务
+    condition:
+      threshold: 1500
+    effect: warn
+    message_template: "{category} 类金额超过建议阈值 {threshold:.2f} 元"
+    clause_ref: "第 5.5 条 办公及云服务报销超过 1500 元需补充采购说明"
+    priority: 78
+    enabled: true
+
+  - rule_key: total_approval_over_5000
+    type: require_approval_over
+    scope: {}
+    condition:
+      amount: 5000
+    effect: require_approval
+    message_template: "报销总额超过 {threshold:.2f} 元，需专项审批"
+    clause_ref: "第 3.5 条 单次报销总额超过 5000 元需部门负责人审批"
+    priority: 90
+    enabled: true
+
+  - rule_key: submission_window_60_days
+    type: submission_window_days
+    scope: {}
+    condition:
+      days: 60
+    effect: warn
+    message_template: "费用发生后超过 {days} 天提交（已逾期 {overdue_days} 天）"
+    clause_ref: "第 6.1 条 费用发生后 60 天内提交，逾期需说明原因"
+    priority: 70
+    enabled: true
+
+  - rule_key: allowed_expense_categories
+    type: allowed_categories
+    scope: {}
+    condition:
+      categories: [餐饮, 交通出行, 办公/云服务, 差旅住宿, 其他]
+    effect: block
+    message_template: "费用类别「{category}」不在允许报销范围内"
+    clause_ref: "第 2.1 条 仅允许报销制度目录内的费用类别"
+    priority: 60
+    enabled: true
+
+  - rule_key: high_risk_threshold
+    type: risk_threshold
+    scope: {}
+    condition:
+      threshold: 70
+    effect: block
+    message_template: "风险分 {risk_score} 达到阈值 {threshold}，必须人工复核并补充说明"
+    clause_ref: "第 8.1 条 高风险报销必须转人工复核"
+    priority: 120
+    enabled: true

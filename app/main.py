@@ -21,6 +21,7 @@ from .agent import (
     validate_agent_action,
 )
 from .automation import submit_expense_with_browser
+from .clock import business_today
 from .config import Settings
 from .dashboard import build_dashboard
 from .intelligence import build_field_intelligence, decide_processing_stage
@@ -34,6 +35,14 @@ from .messages import (
 )
 from .ocr import extract_text_from_file
 from .policy import build_action_plan, evaluate_policy, normalize_reimbursement_mode, reimbursement_info_complete
+from .policy_engine import (
+    PolicyConflictError,
+    PolicyStore,
+    PolicyValidationError,
+    evaluate_policy_rules,
+)
+from .policy_service import evaluate_document_policy
+from .risk import compute_human_edits, evaluate_risk, load_company_profile
 from .schemas import merge_fields, normalize_fields
 from .storage import Storage
 from .validation import detect_duplicate, validate_invoice_fields
@@ -118,6 +127,7 @@ def create_app(
     settings.upload_dir.mkdir(parents=True, exist_ok=True)
     settings.screenshot_dir.mkdir(parents=True, exist_ok=True)
     storage = Storage(settings.database_path)
+    policy_store = PolicyStore(settings.database_path)
     extractor = FieldExtractor(settings)
     expense_agent = ExpenseAgent(settings)
     templates = Jinja2Templates(directory=str(BASE_DIR / "templates"))
@@ -127,6 +137,11 @@ def create_app(
         filename: str,
         content: bytes,
         source_channel: str = "upload",
+        *,
+        employee_id: str = "",
+        employee_grade: str = "",
+        city_tier: int | None = None,
+        evaluation_date: str | None = None,
     ) -> dict[str, Any]:
         if not content:
             raise HTTPException(status_code=400, detail="上传文件为空")
@@ -161,6 +176,10 @@ def create_app(
             source_channel=source_channel,
             system_notices=system_notices,
             status="uploaded",
+            employee_id=employee_id,
+            employee_grade=employee_grade,
+            city_tier=city_tier,
+            evaluation_date=evaluation_date,
         )
         storage.record_audit_event(
             document["id"],
@@ -208,28 +227,33 @@ def create_app(
                 business_notes.append(note)
         fields["notes"] = business_notes
         validation = validate_invoice_fields(fields)
-        read_candidates = [
-            {
-                "id": candidate["id"],
-                "invoice_number": candidate["fields"].get("invoice_number"),
-                "file_sha256": candidate["file_sha256"],
-            }
-            for candidate in storage.list_documents()
-            if candidate["id"] != document["id"] and document_has_field_understanding(candidate)
-        ]
-        duplicate_of = detect_duplicate(
-            {"invoice_number": fields.get("invoice_number"), "file_sha256": document["file_sha256"]},
-            read_candidates,
-        )
-        if duplicate_of:
-            validation["warnings"].append(f"疑似重复票据，已存在记录 {duplicate_of}")
-
         intelligence = build_field_intelligence(
             fields,
             ocr_text=ocr_text,
             source=extraction.get("source", "rules"),
             llm_field_confidence=extraction.get("field_confidence"),
         )
+        existing_documents = [
+            candidate
+            for candidate in storage.list_documents()
+            if candidate["id"] != document["id"] and document_has_field_understanding(candidate)
+        ]
+        risk_result = evaluate_risk(
+            fields,
+            existing_documents,
+            document_id=document["id"],
+            file_sha256=document["file_sha256"],
+            low_confidence_fields=intelligence["low_confidence_fields"],
+            field_confidence=intelligence["field_confidence"],
+            evaluation_date=document.get("evaluation_date") or business_today().isoformat(),
+            policy=policy_store.get_active_policy(),
+            company_profile=load_company_profile(),
+            ignore_duplicates=bool(document.get("duplicate_waived")),
+            employee_id=document.get("employee_id") or None,
+        )
+        duplicate_of = risk_result.get("duplicate_of")
+        if duplicate_of:
+            validation["warnings"].append(f"疑似重复票据，已存在记录 {duplicate_of}")
         initial_policy_state = "warning" if not validation.get("valid") or duplicate_of else "unchecked"
         processing_stage = decide_processing_stage(
             fields, intelligence, {"status": initial_policy_state}
@@ -246,6 +270,8 @@ def create_app(
             low_confidence_fields=intelligence["low_confidence_fields"],
             processing_stage=processing_stage,
             system_notices=system_notices,
+            ai_fields_snapshot=fields,
+            risk_result=risk_result,
         )
         return {
             "document": updated,
@@ -274,18 +300,14 @@ def create_app(
 
     def run_policy_check_for_document(document_id: str) -> dict[str, Any]:
         document = storage.get_document(document_id)
-        match_result = document.get("match_result") or None
         previous_policy = document.get("policy_result") or {}
-        policy_result = evaluate_policy(
-            document["fields"],
-            document["validation"],
-            duplicate_of=document.get("duplicate_of"),
-            match_result=match_result,
-            field_confidence=document.get("field_confidence"),
-            approved_exceptions=previous_policy.get("approved_exceptions") or [],
-            reimbursement_mode=document.get("reimbursement_mode", "unset"),
-            reimbursement_info=document.get("reimbursement_info") or {},
-        )
+        policy_result = evaluate_document_policy(storage, policy_store, document)
+        if previous_policy.get("approved_exceptions"):
+            from .policy import apply_approved_policy_exceptions
+
+            policy_result = apply_approved_policy_exceptions(
+                policy_result, previous_policy.get("approved_exceptions") or []
+            )
         stage = decide_processing_stage(
             document["fields"],
             {
@@ -294,7 +316,9 @@ def create_app(
             },
             policy_result,
         )
-        storage.update_document_policy(document_id, policy_result, stage)
+        if policy_result.get("risk_result") and policy_result["risk_result"].get("requires_review") and policy_result.get("status") != "blocked":
+            stage = "needs_human_review"
+        storage.update_document_policy(document_id, policy_result, stage, policy_store=policy_store)
         return policy_result
 
     def infer_reimbursement_mode_from_match(document_id: str, match_result: dict[str, Any]) -> dict[str, Any]:
@@ -422,6 +446,11 @@ def create_app(
         policy_result = document.get("policy_result") or {}
         policy_status = document.get("policy_status")
         mode = normalize_reimbursement_mode(document.get("reimbursement_mode"))
+        if policy_result.get("required_approvals"):
+            return False
+        risk_result = document.get("risk_result") or policy_result.get("risk_result") or {}
+        if risk_result.get("requires_review") and policy_status == "blocked":
+            return False
         if policy_status == "pass":
             return True
         if policy_status != "warning":
@@ -647,9 +676,10 @@ def create_app(
             return "waiting_confirmation"
         return "completed"
 
-    app = FastAPI(title="智票 Agent", version="1.0.0")
+    app = FastAPI(title="ReimburseGuard 智票风控 Agent", version="2.0.0")
     app.state.settings = settings
     app.state.storage = storage
+    app.state.policy_store = policy_store
     app.mount("/static", StaticFiles(directory=str(BASE_DIR / "static")), name="static")
     app.mount("/screenshots", StaticFiles(directory=str(settings.screenshot_dir)), name="screenshots")
 
@@ -671,14 +701,41 @@ def create_app(
         return spa_shell()
 
     @app.post("/api/documents", status_code=201)
-    def upload_document(file: UploadFile = File(...)) -> JSONResponse:
-        document = process_document_content(file.filename or "receipt.bin", file.file.read())
+    def upload_document(
+        file: UploadFile = File(...),
+        employee_id: str = Form(""),
+        employee_grade: str = Form(""),
+        city_tier: str = Form(""),
+        evaluation_date: str = Form(""),
+    ) -> JSONResponse:
+        document = process_document_content(
+            file.filename or "receipt.bin",
+            file.file.read(),
+            employee_id=employee_id,
+            employee_grade=employee_grade,
+            city_tier=int(city_tier) if city_tier.strip().isdigit() else None,
+            evaluation_date=evaluation_date.strip() or None,
+        )
         return JSONResponse(document, status_code=201)
 
     @app.post("/api/documents/batch", status_code=201)
-    def upload_documents_batch(files: list[UploadFile] = File(...)) -> JSONResponse:
+    def upload_documents_batch(
+        files: list[UploadFile] = File(...),
+        employee_id: str = Form(""),
+        employee_grade: str = Form(""),
+        city_tier: str = Form(""),
+        evaluation_date: str = Form(""),
+    ) -> JSONResponse:
         documents = [
-            process_document_content(file.filename or "receipt.bin", file.file.read(), "batch_upload")
+            process_document_content(
+                file.filename or "receipt.bin",
+                file.file.read(),
+                "batch_upload",
+                employee_id=employee_id,
+                employee_grade=employee_grade,
+                city_tier=int(city_tier) if city_tier.strip().isdigit() else None,
+                evaluation_date=evaluation_date.strip() or None,
+            )
             for file in files
         ]
         return JSONResponse({"documents": documents}, status_code=201)
@@ -805,12 +862,34 @@ def create_app(
         fields_patch = payload.get("fields", payload)
         fields = merge_fields(current["fields"], fields_patch)
         validation = validate_invoice_fields(fields)
+        snapshot = current.get("ai_fields_snapshot") or current.get("fields") or fields
+        human_edits = compute_human_edits(snapshot, fields)
         intelligence = build_field_intelligence(
             fields,
             ocr_text=current["ocr_text"],
             source=current.get("extraction_source", "rules"),
         )
+        active_policy = policy_store.get_active_policy()
+        existing_documents = [doc for doc in storage.list_documents() if doc["id"] != document_id]
+        risk_result = evaluate_risk(
+            fields,
+            existing_documents,
+            document_id=document_id,
+            file_sha256=current.get("file_sha256") or "",
+            human_edits=human_edits,
+            low_confidence_fields=intelligence["low_confidence_fields"],
+            field_confidence=intelligence["field_confidence"],
+            evaluation_date=current.get("evaluation_date") or business_today().isoformat(),
+            policy=active_policy,
+            company_profile=load_company_profile(),
+            ignore_duplicates=False,
+            employee_id=current.get("employee_id") or None,
+        )
+        if risk_result.get("duplicate_of"):
+            validation["warnings"].append(f"疑似重复票据，已存在记录 {risk_result['duplicate_of']}")
         stage = decide_processing_stage(fields, intelligence, {"status": "warning" if not validation.get("valid") else "unchecked"})
+        if risk_result.get("requires_review") or risk_result.get("blocking_findings"):
+            stage = "needs_human_review"
         return storage.update_document_fields(
             document_id,
             fields,
@@ -819,6 +898,8 @@ def create_app(
             field_sources=intelligence["field_sources"],
             low_confidence_fields=intelligence["low_confidence_fields"],
             processing_stage=stage,
+            human_edits=human_edits,
+            risk_result=risk_result,
         )
 
     @app.get("/api/transactions")
@@ -847,6 +928,164 @@ def create_app(
         except KeyError as exc:
             raise HTTPException(status_code=404, detail="Document not found") from exc
         return run_policy_check_for_document(document_id)
+
+    @app.get("/api/documents/{document_id}/policy-evaluations")
+    def document_policy_evaluations(document_id: str) -> list[dict[str, Any]]:
+        try:
+            storage.get_document(document_id)
+        except KeyError as exc:
+            raise HTTPException(status_code=404, detail="Document not found") from exc
+        return policy_store.list_evaluations(document_id)
+
+    @app.get("/api/policies")
+    def list_policies() -> list[dict[str, Any]]:
+        return policy_store.list_policies()
+
+    @app.get("/api/policies/{policy_id}")
+    def get_policy(policy_id: str) -> dict[str, Any]:
+        try:
+            return policy_store.get_policy(policy_id)
+        except KeyError as exc:
+            raise HTTPException(status_code=404, detail="Policy not found") from exc
+
+    @app.post("/api/policies", status_code=201)
+    async def create_policy(request: Request) -> JSONResponse:
+        payload = await request.json()
+        if not isinstance(payload, dict):
+            raise HTTPException(status_code=422, detail="请求体必须是 JSON 对象")
+        try:
+            created = policy_store.create_policy(payload)
+        except PolicyValidationError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+        except PolicyConflictError as exc:
+            raise HTTPException(status_code=409, detail=str(exc)) from exc
+        return JSONResponse(created, status_code=201)
+
+    @app.put("/api/policies/{policy_id}")
+    async def update_policy(policy_id: str, request: Request) -> dict[str, Any]:
+        payload = await request.json()
+        if not isinstance(payload, dict):
+            raise HTTPException(status_code=422, detail="请求体必须是 JSON 对象")
+        try:
+            return policy_store.update_policy(policy_id, payload)
+        except KeyError as exc:
+            raise HTTPException(status_code=404, detail="Policy not found") from exc
+        except PolicyValidationError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+        except PolicyConflictError as exc:
+            raise HTTPException(status_code=409, detail=str(exc)) from exc
+
+    @app.post("/api/policies/{policy_id}/rules", status_code=201)
+    async def add_policy_rule(policy_id: str, request: Request) -> JSONResponse:
+        payload = await request.json()
+        if not isinstance(payload, dict):
+            raise HTTPException(status_code=422, detail="请求体必须是 JSON 对象")
+        try:
+            created = policy_store.add_rule(policy_id, payload)
+        except KeyError as exc:
+            raise HTTPException(status_code=404, detail="Policy not found") from exc
+        except PolicyValidationError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+        except PolicyConflictError as exc:
+            raise HTTPException(status_code=409, detail=str(exc)) from exc
+        return JSONResponse(created, status_code=201)
+
+    @app.put("/api/policies/{policy_id}/rules/{rule_id}")
+    async def update_policy_rule(policy_id: str, rule_id: str, request: Request) -> dict[str, Any]:
+        payload = await request.json()
+        if not isinstance(payload, dict):
+            raise HTTPException(status_code=422, detail="请求体必须是 JSON 对象")
+        try:
+            return policy_store.update_rule(policy_id, rule_id, payload)
+        except KeyError as exc:
+            raise HTTPException(status_code=404, detail="Policy or rule not found") from exc
+        except PolicyValidationError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+        except PolicyConflictError as exc:
+            raise HTTPException(status_code=409, detail=str(exc)) from exc
+
+    @app.delete("/api/policies/{policy_id}/rules/{rule_id}")
+    def delete_policy_rule(policy_id: str, rule_id: str) -> dict[str, Any]:
+        try:
+            policy_store.delete_rule(policy_id, rule_id)
+        except KeyError as exc:
+            raise HTTPException(status_code=404, detail="Policy or rule not found") from exc
+        except PolicyConflictError as exc:
+            raise HTTPException(status_code=409, detail=str(exc)) from exc
+        return {"deleted": rule_id}
+
+    @app.post("/api/policies/{policy_id}/activate")
+    def activate_policy(policy_id: str) -> dict[str, Any]:
+        try:
+            return policy_store.activate_policy(policy_id)
+        except KeyError as exc:
+            raise HTTPException(status_code=404, detail="Policy not found") from exc
+        except PolicyValidationError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+    @app.post("/api/policies/{policy_id}/archive")
+    def archive_policy(policy_id: str) -> dict[str, Any]:
+        try:
+            return policy_store.archive_policy(policy_id)
+        except KeyError as exc:
+            raise HTTPException(status_code=404, detail="Policy not found") from exc
+        except PolicyConflictError as exc:
+            raise HTTPException(status_code=409, detail=str(exc)) from exc
+
+    @app.post("/api/policies/simulate")
+    async def simulate_policy(request: Request) -> dict[str, Any]:
+        payload = await request.json()
+        if not isinstance(payload, dict):
+            raise HTTPException(status_code=422, detail="请求体必须是 JSON 对象")
+        context = dict(payload.get("context") or {})
+        raw_fields = payload.get("fields") or payload.get("ticket") or payload.get("document")
+        if isinstance(raw_fields, dict) and "fields" in raw_fields and isinstance(raw_fields["fields"], dict):
+            raw_fields = raw_fields["fields"]
+        if not isinstance(raw_fields, dict):
+            raw_fields = {
+                key: value
+                for key, value in payload.items()
+                if key not in {"context", "policy_id", "evaluation_date", "with_risk"}
+            }
+        for key in ("evaluation_date", "nights", "days", "person_count", "total_reimbursement_amount", "city_tier", "grade", "employee_grade"):
+            if key in payload and key not in context:
+                context[key] = payload[key]
+        policy_id = payload.get("policy_id") or context.get("policy_id")
+        if policy_id:
+            try:
+                policy = policy_store.get_policy(str(policy_id))
+            except KeyError as exc:
+                raise HTTPException(status_code=404, detail="Policy not found") from exc
+        else:
+            policy = policy_store.get_active_policy()
+        existing_documents = context.get("existing_documents") or []
+        risk_result = evaluate_risk(
+            raw_fields,
+            existing_documents,
+            file_sha256=str(payload.get("file_sha256") or context.get("file_sha256") or ""),
+            human_edits=context.get("human_edits") or payload.get("human_edits") or [],
+            low_confidence_fields=context.get("low_confidence_fields") or [],
+            field_confidence=context.get("field_confidence") or payload.get("field_confidence") or {},
+            evaluation_date=context.get("evaluation_date"),
+            policy=policy,
+            company_profile=load_company_profile(),
+            ignore_duplicates=bool(context.get("ignore_duplicates")),
+            employee_id=context.get("employee_id") or context.get("employee", {}).get("id") if isinstance(context.get("employee"), dict) else context.get("employee_id"),
+        )
+        context["risk_result"] = risk_result
+        context["duplicate_of"] = risk_result.get("duplicate_of")
+        if isinstance(context.get("employee"), dict):
+            context.setdefault("employee_id", context["employee"].get("id") or "")
+            context.setdefault("grade", context["employee"].get("grade") or "")
+            context.setdefault("city_tier", context["employee"].get("city_tier"))
+        result = evaluate_policy_rules(policy, raw_fields, context)
+        result["risk_result"] = risk_result
+        result["risk_score"] = risk_result["risk_score"]
+        result["risk_level"] = risk_result["risk_level"]
+        result["policy_id"] = (policy or {}).get("id")
+        result["policy_version"] = (policy or {}).get("version")
+        result["simulated"] = True
+        return result
 
     @app.post("/api/documents/{document_id}/reimbursement")
     async def set_document_reimbursement(document_id: str, request: Request) -> dict[str, Any]:
