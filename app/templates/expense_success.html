@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% set title = "智票 Agent - 提交成功" %}
+{% block content %}
+<section class="workspace">
+  <div class="panel success" data-testid="success">
+    <p class="eyebrow">Submitted</p>
+    <h1>报销记录已提交</h1>
+    <dl class="summary">
+      <div><dt>销售方</dt><dd>{{ record.seller_name }}</dd></div>
+      <div><dt>发票号码</dt><dd>{{ record.invoice_number }}</dd></div>
+      <div><dt>总金额</dt><dd>{{ "%.2f"|format(record.total_amount or 0) }}</dd></div>
+      <div><dt>类别</dt><dd>{{ record.category }}</dd></div>
+    </dl>
+    <a class="primary link-button" href="/">返回处理台</a>
+  </div>
+</section>
+{% endblock %}
+

@@ -1,0 +1,52 @@
+[
+  {
+    "id": "TX20260628001",
+    "transaction_date": "2026-06-28",
+    "merchant": "北京智联云服务有限公司",
+    "amount": 1180.0,
+    "category": "办公/云服务",
+    "cardholder": "林澈",
+    "memo": "云服务资源包",
+    "status": "unmatched"
+  },
+  {
+    "id": "TX20260629003",
+    "transaction_date": "2026-06-29",
+    "merchant": "城际出行服务有限公司",
+    "amount": 86.0,
+    "category": "交通出行",
+    "cardholder": "林澈",
+    "memo": "客户拜访交通",
+    "status": "unmatched"
+  },
+  {
+    "id": "TX20260630008",
+    "transaction_date": "2026-06-30",
+    "merchant": "南门里商务简餐",
+    "amount": 286.0,
+    "category": "餐饮",
+    "cardholder": "周岚",
+    "memo": "商务午餐",
+    "status": "unmatched"
+  },
+  {
+    "id": "TX20260701002",
+    "transaction_date": "2026-07-01",
+    "merchant": "杭城悦庭酒店管理有限公司",
+    "amount": 2388.0,
+    "category": "差旅住宿",
+    "cardholder": "周岚",
+    "memo": "住宿结算",
+    "status": "unmatched"
+  },
+  {
+    "id": "TX20260701009",
+    "transaction_date": "2026-07-01",
+    "merchant": "杭州东站停车服务中心",
+    "amount": 48.0,
+    "category": "交通出行",
+    "cardholder": "林澈",
+    "memo": "停车费",
+    "status": "unmatched"
+  }
+]

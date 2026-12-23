@@ -1,0 +1,27 @@
+.env
+.env.local
+data/
+tmp/
+.pytest_cache/
+__pycache__/
+*.pyc
+frontend/node_modules/
+frontend/.vite/
+frontend/dist/
+frontend/*.js
+frontend/*.d.ts
+frontend/*.tsbuildinfo
+coverage/
+
+# Personal coursework artifacts (kept locally, never published)
+/人工智能应用项目实训选题.pdf
+/docs/*人工智能实训报告*.docx
+/docs/*人工智能应用项目实训报告*.docx
+/docs/*人工智能应用项目实训报告*.md
+
+# Local agent/tool state
+/.agents/
+/.codex/
+
+.venv/
+.playwright/

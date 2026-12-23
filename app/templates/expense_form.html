@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% set title = "智票 Agent - 报销表单" %}
+{% block content %}
+<section class="workspace">
+  <form class="panel expense-form" action="/expense/submit" method="post">
+    <div class="section-head">
+      <div>
+        <p class="eyebrow">Expense Form</p>
+        <h1>报销登记</h1>
+      </div>
+      <button class="primary" data-testid="submit-expense" type="submit">提交</button>
+    </div>
+    <div class="field-grid">
+      <input name="document_id" placeholder="文档 ID">
+      <input name="document_type" placeholder="票据类型">
+      <input name="seller_name" placeholder="销售方/商户">
+      <input name="invoice_code" placeholder="发票代码">
+      <input name="invoice_number" placeholder="发票号码">
+      <input name="issue_date" placeholder="开票日期">
+      <input name="buyer_name" placeholder="购买方">
+      <input name="buyer_tax_id" placeholder="税号">
+      <input name="subtotal_amount" placeholder="金额">
+      <input name="tax_amount" placeholder="税额">
+      <input name="total_amount" placeholder="总金额">
+      <input name="category" placeholder="消费类别">
+      <input name="payment_method" placeholder="支付方式">
+      <textarea name="line_items" placeholder="明细"></textarea>
+      <textarea name="notes" placeholder="备注"></textarea>
+    </div>
+  </form>
+</section>
+{% endblock %}
+

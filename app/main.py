@@ -1,0 +1,1243 @@
+from __future__ import annotations
+
+import hashlib
+import json
+import mimetypes
+from pathlib import Path
+from typing import Any, Iterator
+
+from fastapi import Body, FastAPI, File, Form, HTTPException, Request, UploadFile
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse, StreamingResponse
+from fastapi.staticfiles import StaticFiles
+from fastapi.templating import Jinja2Templates
+from starlette.concurrency import run_in_threadpool
+
+from .agent import (
+    ExpenseAgent,
+    HIGH_IMPACT_TOOLS,
+    build_rule_based_plan,
+    summarize_tool_output,
+    tool_display_name,
+    validate_agent_action,
+)
+from .automation import submit_expense_with_browser
+from .config import Settings
+from .dashboard import build_dashboard
+from .intelligence import build_field_intelligence, decide_processing_stage
+from .llm import FieldExtractor
+from .matching import score_transaction_match
+from .messages import (
+    build_system_notice,
+    humanize_llm_error,
+    normalize_system_notices,
+    sanitize_technical_detail,
+)
+from .ocr import extract_text_from_file
+from .policy import build_action_plan, evaluate_policy, normalize_reimbursement_mode, reimbursement_info_complete
+from .schemas import merge_fields, normalize_fields
+from .storage import Storage
+from .validation import detect_duplicate, validate_invoice_fields
+
+BASE_DIR = Path(__file__).resolve().parent
+
+DEMO_INBOX_MESSAGES = [
+    (
+        "mail_20260628_cloud_service.txt",
+        """
+企业电子账单凭证
+凭证编号: EC-20260628-4819
+发票代码: DZ202604281001
+发票号码: ZY202606280018
+开票日期: 2026年06月28日
+销售方名称: 北京智联云服务有限公司
+购买方名称: 杭州澄川智能科技有限公司
+纳税人识别号: 91330100MA7ZP0000Q
+项目名称: 云服务资源包
+金额 ￥1113.21
+税额 ￥66.79
+价税合计 ￥1180.00
+支付方式: 企业卡
+""",
+    ),
+    (
+        "mail_20260629_ride_receipt.txt",
+        """
+电子出行收据
+商户名称: 城际出行服务有限公司
+消费日期: 2026年06月29日
+报销人: 林澈
+明细: 虹桥枢纽至静安商务中心
+支付方式: 企业卡
+合计: ￥86.00
+""",
+    ),
+    (
+        "mail_20260701_hotel_statement.txt",
+        """
+住宿结算单
+凭证编号: HTL-20260701-2207
+发票代码: DZ202604011786
+发票号码: ZY202607010027
+开票日期: 2026年07月01日
+销售方名称: 杭城悦庭酒店管理有限公司
+购买方名称: 杭州澄川智能科技有限公司
+纳税人识别号: 91330100MA7ZP0000Q
+项目名称: 酒店住宿费
+金额 ￥2252.83
+税额 ￥135.17
+价税合计 ￥2388.00
+支付方式: 企业卡
+""",
+    ),
+]
+
+
+def create_app(
+    *,
+    database_path: Path | None = None,
+    upload_dir: Path | None = None,
+    screenshot_dir: Path | None = None,
+    run_automation: bool | None = None,
+    app_base_url: str | None = None,
+    llm_api_key: str | None = None,
+) -> FastAPI:
+    settings = Settings.from_env()
+    if database_path is not None:
+        settings.database_path = Path(database_path)
+    if upload_dir is not None:
+        settings.upload_dir = Path(upload_dir)
+    if screenshot_dir is not None:
+        settings.screenshot_dir = Path(screenshot_dir)
+    if run_automation is not None:
+        settings.run_automation = run_automation
+    if app_base_url is not None:
+        settings.app_base_url = app_base_url
+    if llm_api_key is not None:
+        settings.llm_api_key = llm_api_key
+
+    settings.upload_dir.mkdir(parents=True, exist_ok=True)
+    settings.screenshot_dir.mkdir(parents=True, exist_ok=True)
+    storage = Storage(settings.database_path)
+    extractor = FieldExtractor(settings)
+    expense_agent = ExpenseAgent(settings)
+    templates = Jinja2Templates(directory=str(BASE_DIR / "templates"))
+    spa_index = BASE_DIR / "static" / "spa" / "index.html"
+
+    def process_document_content(
+        filename: str,
+        content: bytes,
+        source_channel: str = "upload",
+    ) -> dict[str, Any]:
+        if not content:
+            raise HTTPException(status_code=400, detail="上传文件为空")
+        file_hash = hashlib.sha256(content).hexdigest()
+        safe_name = Path(filename or "receipt.bin").name
+        stored_path = settings.upload_dir / f"{file_hash[:12]}_{safe_name}"
+        stored_path.write_bytes(content)
+        ocr_result = extract_text_from_file(stored_path)
+        ocr_text = ocr_result["text"]
+        system_notices = [
+            build_system_notice(
+                sanitize_technical_detail(warning),
+                level="warning",
+                source=ocr_result.get("engine", "ocr"),
+            )
+            for warning in (ocr_result.get("warnings") or [])
+        ]
+
+        document = storage.create_document(
+            filename=safe_name,
+            stored_path=stored_path,
+            file_sha256=file_hash,
+            ocr_text=ocr_text,
+            fields={},
+            validation={"valid": True, "errors": [], "warnings": []},
+            duplicate_of=None,
+            extraction_source="ocr_ready",
+            field_confidence={},
+            field_sources={},
+            low_confidence_fields=[],
+            processing_stage="uploaded",
+            source_channel=source_channel,
+            system_notices=system_notices,
+            status="uploaded",
+        )
+        storage.record_audit_event(
+            document["id"],
+            "ocr_completed",
+            "上传阶段 OCR 已完成",
+            {
+                "engine": ocr_result.get("engine", "ocr"),
+                "text_length": len(ocr_text),
+                "warning_count": len(ocr_result.get("warnings") or []),
+            },
+        )
+        return storage.get_document(document["id"])
+
+    def document_has_field_understanding(document: dict[str, Any]) -> bool:
+        return document.get("extraction_source") not in {"pending", "ocr_ready"}
+
+    def extract_document_content(document: dict[str, Any]) -> dict[str, Any]:
+        stored_path = Path(document["stored_path"])
+        if not stored_path.exists() or not stored_path.is_file():
+            raise HTTPException(status_code=404, detail="Original file not found")
+
+        used_existing_ocr = bool(document.get("ocr_text"))
+        if used_existing_ocr:
+            ocr_result = {"text": document.get("ocr_text", ""), "engine": "upload-ocr", "warnings": []}
+        else:
+            ocr_result = extract_text_from_file(stored_path)
+        ocr_text = ocr_result["text"]
+        extraction = extractor.extract(ocr_text)
+        fields = extraction["fields"]
+        system_notices = list(document.get("system_notices") or [])
+        for warning in ocr_result.get("warnings") or []:
+            system_notices.append(
+                build_system_notice(
+                    sanitize_technical_detail(warning),
+                    level="warning",
+                    source=ocr_result.get("engine", "ocr"),
+                )
+            )
+        system_notices.extend(normalize_system_notices(extraction.get("system_notices") or []))
+        business_notes = []
+        for note in fields.get("notes") or []:
+            if str(note).startswith("规则抽取"):
+                system_notices.append(build_system_notice(str(note), level="info", source="extractor"))
+            else:
+                business_notes.append(note)
+        fields["notes"] = business_notes
+        validation = validate_invoice_fields(fields)
+        read_candidates = [
+            {
+                "id": candidate["id"],
+                "invoice_number": candidate["fields"].get("invoice_number"),
+                "file_sha256": candidate["file_sha256"],
+            }
+            for candidate in storage.list_documents()
+            if candidate["id"] != document["id"] and document_has_field_understanding(candidate)
+        ]
+        duplicate_of = detect_duplicate(
+            {"invoice_number": fields.get("invoice_number"), "file_sha256": document["file_sha256"]},
+            read_candidates,
+        )
+        if duplicate_of:
+            validation["warnings"].append(f"疑似重复票据，已存在记录 {duplicate_of}")
+
+        intelligence = build_field_intelligence(
+            fields,
+            ocr_text=ocr_text,
+            source=extraction.get("source", "rules"),
+            llm_field_confidence=extraction.get("field_confidence"),
+        )
+        initial_policy_state = "warning" if not validation.get("valid") or duplicate_of else "unchecked"
+        processing_stage = decide_processing_stage(
+            fields, intelligence, {"status": initial_policy_state}
+        )
+        updated = storage.complete_document_read(
+            document["id"],
+            ocr_text=ocr_text,
+            fields=fields,
+            validation=validation,
+            duplicate_of=duplicate_of,
+            extraction_source=intelligence["extraction_source"],
+            field_confidence=intelligence["field_confidence"],
+            field_sources=intelligence["field_sources"],
+            low_confidence_fields=intelligence["low_confidence_fields"],
+            processing_stage=processing_stage,
+            system_notices=system_notices,
+        )
+        return {
+            "document": updated,
+            "already_read": False,
+            "extraction_source": intelligence["extraction_source"],
+            "valid": validation.get("valid", False),
+            "low_confidence_fields": intelligence["low_confidence_fields"],
+            "duplicate_of": duplicate_of,
+            "used_existing_ocr": used_existing_ocr,
+        }
+
+    def ensure_document_read(document_id: str, *, force: bool = False) -> dict[str, Any]:
+        document = storage.get_document(document_id)
+        already_read = document_has_field_understanding(document)
+        if already_read and not force:
+            return {
+                "document": document,
+                "already_read": True,
+                "extraction_source": document.get("extraction_source", "unknown"),
+                "valid": document.get("validation", {}).get("valid", False),
+                "low_confidence_fields": document.get("low_confidence_fields", []),
+                "duplicate_of": document.get("duplicate_of"),
+                "used_existing_ocr": True,
+            }
+        return extract_document_content(document)
+
+    def run_policy_check_for_document(document_id: str) -> dict[str, Any]:
+        document = storage.get_document(document_id)
+        match_result = document.get("match_result") or None
+        previous_policy = document.get("policy_result") or {}
+        policy_result = evaluate_policy(
+            document["fields"],
+            document["validation"],
+            duplicate_of=document.get("duplicate_of"),
+            match_result=match_result,
+            field_confidence=document.get("field_confidence"),
+            approved_exceptions=previous_policy.get("approved_exceptions") or [],
+            reimbursement_mode=document.get("reimbursement_mode", "unset"),
+            reimbursement_info=document.get("reimbursement_info") or {},
+        )
+        stage = decide_processing_stage(
+            document["fields"],
+            {
+                "low_confidence_fields": document.get("low_confidence_fields", []),
+                "field_confidence": document.get("field_confidence", {}),
+            },
+            policy_result,
+        )
+        storage.update_document_policy(document_id, policy_result, stage)
+        return policy_result
+
+    def infer_reimbursement_mode_from_match(document_id: str, match_result: dict[str, Any]) -> dict[str, Any]:
+        document = storage.get_document(document_id)
+        if document.get("reimbursement_mode_source") != "auto":
+            return document
+        inferred_mode = "corporate" if match_result.get("matched") else "personal"
+        return storage.update_document_reimbursement(document_id, mode=inferred_mode, mode_source="auto")
+
+    def is_browser_unavailable_error(exc: Exception) -> bool:
+        message = str(exc).lower()
+        unavailable_markers = [
+            "executable doesn't exist",
+            "playwright install",
+            "browser is not available",
+            "could not find chromium",
+            "failed to launch",
+            "browser type.launch",
+            "no such file or directory",
+        ]
+        return any(marker in message for marker in unavailable_markers)
+
+    def record_simulated_submission(document_id: str, reason: str) -> dict[str, Any]:
+        result = {
+            "success": True,
+            "log": [
+                "模拟提交成功：当前环境无法打开真实浏览器，系统已按同一提交链路记录留痕。",
+                reason,
+            ],
+            "screenshot_path": "",
+        }
+        storage.record_automation_run(document_id, result, Path(""))
+        storage.mark_submitted(document_id)
+        return result
+
+    def perform_browser_submission(document_id: str) -> dict[str, Any]:
+        document = storage.get_document(document_id)
+        if not document["validation"].get("valid"):
+            raise HTTPException(status_code=409, detail="票据仍有校验错误，请先修正")
+        if document.get("policy_status") == "blocked":
+            raise HTTPException(status_code=409, detail="政策拦截：该票据不可自动提交")
+        if not document_ready_for_submit(document):
+            raise HTTPException(status_code=409, detail="票据尚未满足当前报销模式的提交条件")
+        if document.get("status") == "submitted":
+            raise HTTPException(status_code=409, detail="票据已提交，禁止重复提交")
+        screenshot_path = settings.screenshot_dir / f"{document_id}.png"
+        payload = {
+            "document_id": document_id,
+            **document["fields"],
+            "reimbursement_mode": document.get("reimbursement_mode", "unset"),
+            "reimbursement_info": document.get("reimbursement_info") or {},
+        }
+        storage.record_audit_event(
+            document_id,
+            "automation_planned",
+            "Agent 已生成浏览器执行计划",
+            {"plan": build_action_plan(document)},
+        )
+        if not settings.run_automation:
+            return record_simulated_submission(
+                document_id,
+                "未打开真实浏览器；当前 RUN_AUTOMATION=false，验收时可开启 RUN_AUTOMATION 执行 Playwright。",
+            )
+
+        try:
+            result = submit_expense_with_browser(settings.app_base_url, payload, screenshot_path)
+        except Exception as exc:
+            if is_browser_unavailable_error(exc):
+                storage.record_audit_event(
+                    document_id,
+                    "automation_browser_unavailable",
+                    "浏览器环境不可用，已记录模拟提交留痕",
+                    {"error": sanitize_technical_detail(str(exc))},
+                )
+                return record_simulated_submission(
+                    document_id,
+                    f"浏览器不可用：{sanitize_technical_detail(str(exc))}",
+                )
+            result = {
+                "success": False,
+                "log": [f"自动化提交失败: {exc}"],
+                "screenshot_path": str(screenshot_path),
+            }
+            storage.record_automation_run(document_id, result, screenshot_path)
+            raise HTTPException(status_code=500, detail=result["log"][0]) from exc
+        storage.record_automation_run(document_id, result, screenshot_path)
+        storage.mark_submitted(document_id)
+        return result
+
+    def normalize_agent_message(payload: Any) -> str:
+        if not isinstance(payload, dict):
+            return ""
+        message = str(payload.get("message") or "").strip()
+        return message[:1200]
+
+    async def read_agent_message_from_request(request: Request) -> str:
+        raw = await request.body()
+        if not raw.strip():
+            return ""
+        try:
+            payload = json.loads(raw)
+        except ValueError:
+            return ""
+        return normalize_agent_message(payload)
+
+    def build_agent_context(document_id: str, user_instruction: str = "") -> dict[str, Any]:
+        document = storage.get_document(document_id)
+        context = {
+            "document": {
+                **document,
+                "ocr_text": document.get("ocr_text", "")[:4000],
+            },
+            "transactions": storage.list_transactions(),
+            "audit_events": storage.list_audit_events(document_id)[-12:],
+            "agent_constraints": {
+                "max_tool_steps": 6,
+                "high_impact_requires_confirmation": sorted(HIGH_IMPACT_TOOLS),
+            },
+        }
+        if user_instruction:
+            context["user_instruction"] = user_instruction
+        return context
+
+    def policy_allows_submit(document: dict[str, Any]) -> bool:
+        policy_result = document.get("policy_result") or {}
+        policy_status = document.get("policy_status")
+        mode = normalize_reimbursement_mode(document.get("reimbursement_mode"))
+        if policy_status == "pass":
+            return True
+        if policy_status != "warning":
+            return False
+        if policy_result.get("blockers"):
+            return False
+        if not policy_result.get("approved_exceptions"):
+            return False
+        warning_text = "\n".join(str(item) for item in policy_result.get("warnings") or [])
+        if "关键字段置信度偏低" in warning_text:
+            return False
+        if mode == "corporate" and "未匹配企业卡交易" in warning_text:
+            return False
+        return True
+
+    def document_ready_for_submit(document: dict[str, Any]) -> bool:
+        mode = normalize_reimbursement_mode(document.get("reimbursement_mode"))
+        mode_gate = True
+        if mode == "corporate":
+            mode_gate = bool(document.get("matched_transaction_id"))
+        elif mode == "personal":
+            mode_gate = reimbursement_info_complete(document.get("reimbursement_info") or {})
+        else:
+            mode_gate = False
+        return (
+            bool(document.get("validation", {}).get("valid"))
+            and policy_allows_submit(document)
+            and mode_gate
+            and not document.get("duplicate_of")
+            and document.get("status") != "submitted"
+        )
+
+    def submit_confirmation_already_present(steps: list[dict[str, Any]]) -> bool:
+        return any(step.get("tool_name") == "submit_expense_form" for step in steps) or any(
+            step.get("status") == "pending_confirmation" for step in steps
+        )
+
+    def ensure_submit_confirmation_step(run_id: str, document_id: str, steps: list[dict[str, Any]]) -> Iterator[dict[str, Any]]:
+        if submit_confirmation_already_present(steps):
+            return
+        document = storage.get_document(document_id)
+        if not document_ready_for_submit(document):
+            return
+
+        run_snapshot = storage.get_agent_run(run_id)
+        next_actions = list(run_snapshot.get("next_actions") or [])
+        if not any(action.get("tool_name") == "submit_expense_form" for action in next_actions):
+            next_actions.append(
+                {
+                    "tool_name": "submit_expense_form",
+                    "arguments": {"source": "backend_submit_safeguard"},
+                    "reason": "票据已满足提交条件，后端补齐高影响动作确认步骤",
+                    "requires_confirmation": True,
+                }
+            )
+        observations = list(run_snapshot.get("observations") or [])
+        observations.append("票据已满足提交条件，后端已补齐浏览器提交前的人工确认步骤。")
+        storage.update_agent_run_plan(
+            run_id,
+            {
+                "source": run_snapshot.get("source") or "deepseek-react-final",
+                "goal": run_snapshot.get("goal") or "完成票据提交前确认",
+                "observations": observations,
+                "risk_level": run_snapshot.get("risk_level") or "medium",
+                "next_actions": next_actions,
+                "human_confirmation_required": True,
+                "public_rationale": run_snapshot.get("public_rationale")
+                or "票据校验通过、交易已匹配、政策未拦截，提交前需要人工确认。",
+            },
+        )
+        storage.record_audit_event(
+            document_id,
+            "agent_submit_safeguard",
+            "Agent 已补齐提交确认步骤",
+            {"run_id": run_id},
+        )
+        tool_name = "submit_expense_form"
+        yield {"type": "tool_call_started", "tool_name": tool_name, "display_name": tool_display_name(tool_name)}
+        step = execute_agent_tool(
+            document_id,
+            run_id,
+            {"tool_name": tool_name, "arguments": {"source": "backend_submit_safeguard"}},
+        )
+        yield {
+            "type": "tool_call_finished",
+            "tool_name": tool_name,
+            "display_name": tool_display_name(tool_name),
+            "status": step["status"],
+            "error": step.get("error", ""),
+            "summary": summarize_tool_output(tool_name, step.get("output") or {}),
+        }
+        if step["status"] == "pending_confirmation":
+            yield {"type": "waiting_confirmation", "tool_name": tool_name}
+
+    def execute_agent_tool(document_id: str, run_id: str, action: dict[str, Any]) -> dict[str, Any]:
+        validation = validate_agent_action(action)
+        if not validation.allowed:
+            return storage.record_agent_run_step(
+                run_id,
+                document_id,
+                validation.tool_name or "unknown",
+                "blocked",
+                input_payload=action,
+                error=validation.error,
+            )
+        if validation.tool_name in HIGH_IMPACT_TOOLS and validation.requires_confirmation:
+            return storage.record_agent_run_step(
+                run_id,
+                document_id,
+                validation.tool_name,
+                "pending_confirmation",
+                input_payload=validation.arguments,
+                output_payload={"message": "高影响动作等待人工确认"},
+                requires_confirmation=True,
+            )
+
+        try:
+            if validation.tool_name == "extract_fields":
+                read_result = ensure_document_read(document_id, force=True)
+                updated = read_result["document"]
+                output = {
+                    "extraction_source": updated["extraction_source"],
+                    "valid": updated["validation"]["valid"],
+                    "already_read": read_result["already_read"],
+                    "low_confidence_fields": updated.get("low_confidence_fields", []),
+                    "duplicate_of": updated.get("duplicate_of"),
+                }
+            elif validation.tool_name == "match_transaction":
+                document = storage.get_document(document_id)
+                result = score_transaction_match(document["fields"], storage.list_transactions())
+                storage.update_document_match(document_id, result)
+                infer_reimbursement_mode_from_match(document_id, result)
+                output = result
+            elif validation.tool_name == "policy_check":
+                output = run_policy_check_for_document(document_id)
+            elif validation.tool_name == "request_human_review":
+                output = {"message": validation.arguments.get("reason") or validation.reason or "需要人工复核"}
+                storage.record_audit_event(document_id, "human_review_requested", "Agent 已转人工复核", output)
+            elif validation.tool_name == "prepare_browser_submission":
+                document = storage.get_document(document_id)
+                output = {"plan": build_action_plan(document), "fields_snapshot": document["fields"]}
+                storage.record_audit_event(document_id, "submission_prepared", "Agent 已生成提交前字段快照", output)
+            else:
+                output = {"message": "工具未执行"}
+            return storage.record_agent_run_step(
+                run_id,
+                document_id,
+                validation.tool_name,
+                "completed",
+                input_payload=validation.arguments,
+                output_payload=output,
+            )
+        except Exception as exc:
+            return storage.record_agent_run_step(
+                run_id,
+                document_id,
+                validation.tool_name,
+                "failed",
+                input_payload=validation.arguments,
+                error=str(exc),
+            )
+
+    def execute_plan_actions_stream(
+        run_id: str, document_id: str, actions: list[dict[str, Any]]
+    ) -> Iterator[dict[str, Any]]:
+        """按顺序机械执行一份已经产出的完整动作清单（规则兜底路径专用），边执行边 yield 进度事件。
+
+        真正的 DeepSeek 闭环路径不走这里：它在 `ExpenseAgent.run_react_loop_stream` 里
+        逐步调用 `execute_agent_tool` 并把结果回灌模型，而不是提前拿到整份清单。
+        """
+
+        for action in actions[:6]:
+            tool_name = action.get("tool_name", "unknown")
+            document = storage.get_document(document_id)
+            if document.get("policy_status") == "blocked" and tool_name != "request_human_review":
+                yield {"type": "tool_call_started", "tool_name": tool_name, "display_name": tool_display_name(tool_name)}
+                storage.record_agent_run_step(
+                    run_id,
+                    document_id,
+                    tool_name,
+                    "blocked",
+                    input_payload=action,
+                    error="政策已拦截，后续工具停止执行",
+                )
+                yield {
+                    "type": "tool_call_finished",
+                    "tool_name": tool_name,
+                    "display_name": tool_display_name(tool_name),
+                    "status": "blocked",
+                    "error": "政策已拦截，后续工具停止执行",
+                    "summary": "政策已拦截，我已停止后续自动执行。",
+                }
+                break
+            yield {"type": "tool_call_started", "tool_name": tool_name, "display_name": tool_display_name(tool_name)}
+            step = execute_agent_tool(document_id, run_id, action)
+            yield {
+                "type": "tool_call_finished",
+                "tool_name": tool_name,
+                "display_name": tool_display_name(tool_name),
+                "status": step["status"],
+                "error": step.get("error", ""),
+                "summary": summarize_tool_output(tool_name, step.get("output") or {}),
+            }
+            if step["status"] in {"failed", "blocked", "pending_confirmation"}:
+                if step["status"] != "pending_confirmation":
+                    break
+
+    def execute_plan_actions(run_id: str, document_id: str, actions: list[dict[str, Any]]) -> None:
+        """`execute_plan_actions_stream` 的同步薄封装：忽略进度事件，跑到底即可。"""
+
+        for _ in execute_plan_actions_stream(run_id, document_id, actions):
+            pass
+
+    def resolve_agent_run_status(document_id: str, steps: list[dict[str, Any]]) -> str:
+        document = storage.get_document(document_id)
+        if any(step["status"] == "failed" for step in steps):
+            return "failed"
+        if any(step["status"] == "blocked" for step in steps) or document.get("policy_status") == "blocked":
+            return "blocked"
+        if any(step["tool_name"] == "request_human_review" for step in steps):
+            return "needs_human_review"
+        if any(step["status"] == "pending_confirmation" for step in steps):
+            return "waiting_confirmation"
+        return "completed"
+
+    app = FastAPI(title="智票 Agent", version="1.0.0")
+    app.state.settings = settings
+    app.state.storage = storage
+    app.mount("/static", StaticFiles(directory=str(BASE_DIR / "static")), name="static")
+    app.mount("/screenshots", StaticFiles(directory=str(settings.screenshot_dir)), name="screenshots")
+
+    @app.get("/health")
+    def health() -> dict[str, str]:
+        return {"status": "ok"}
+
+    def spa_shell() -> FileResponse:
+        if not spa_index.exists():
+            raise HTTPException(status_code=503, detail="SPA assets are not built. Run `npm run build` in frontend.")
+        return FileResponse(spa_index)
+
+    @app.get("/", response_class=HTMLResponse)
+    def index() -> FileResponse:
+        return spa_shell()
+
+    @app.get("/documents/{document_id}", response_class=HTMLResponse)
+    def document_review(document_id: str) -> FileResponse:
+        return spa_shell()
+
+    @app.post("/api/documents", status_code=201)
+    def upload_document(file: UploadFile = File(...)) -> JSONResponse:
+        document = process_document_content(file.filename or "receipt.bin", file.file.read())
+        return JSONResponse(document, status_code=201)
+
+    @app.post("/api/documents/batch", status_code=201)
+    def upload_documents_batch(files: list[UploadFile] = File(...)) -> JSONResponse:
+        documents = [
+            process_document_content(file.filename or "receipt.bin", file.file.read(), "batch_upload")
+            for file in files
+        ]
+        return JSONResponse({"documents": documents}, status_code=201)
+
+    @app.get("/api/documents")
+    def list_documents() -> list[dict[str, Any]]:
+        return storage.list_documents()
+
+    def import_inbox_documents() -> JSONResponse:
+        documents = [
+            process_document_content(name, text.encode("utf-8"), "inbox_intake")
+            for name, text in DEMO_INBOX_MESSAGES
+        ]
+        return JSONResponse({"documents": documents}, status_code=201)
+
+    @app.post("/api/intake/inbox", status_code=201)
+    def import_inbox() -> JSONResponse:
+        return import_inbox_documents()
+
+    @app.post("/api/intake/demo-inbox", status_code=201)
+    def import_demo_inbox() -> JSONResponse:
+        return import_inbox_documents()
+
+    @app.post("/api/demo/reset")
+    def reset_demo_data() -> dict[str, Any]:
+        deleted = storage.reset_demo_data()
+        return {
+            "deleted": deleted,
+            "message": "演示数据已重置，交易池与政策规则已保留。",
+        }
+
+    @app.get("/api/documents/{document_id}")
+    def get_document(document_id: str) -> dict[str, Any]:
+        try:
+            return storage.get_document(document_id)
+        except KeyError as exc:
+            raise HTTPException(status_code=404, detail="Document not found") from exc
+
+    @app.get("/api/documents/{document_id}/original")
+    def get_original_document(document_id: str) -> FileResponse:
+        try:
+            document = storage.get_document(document_id)
+        except KeyError as exc:
+            raise HTTPException(status_code=404, detail="Document not found") from exc
+        stored_path = Path(document["stored_path"])
+        if not stored_path.exists() or not stored_path.is_file():
+            raise HTTPException(status_code=404, detail="Original file not found")
+        media_type = mimetypes.guess_type(document["filename"])[0] or "application/octet-stream"
+        return FileResponse(
+            stored_path,
+            filename=document["filename"],
+            media_type=media_type,
+            content_disposition_type="inline",
+        )
+
+    @app.get("/api/documents/{document_id}/automation-runs")
+    def document_automation_runs(document_id: str) -> list[dict[str, Any]]:
+        try:
+            storage.get_document(document_id)
+        except KeyError as exc:
+            raise HTTPException(status_code=404, detail="Document not found") from exc
+        return storage.list_automation_runs(document_id)
+
+    @app.post("/api/documents/{document_id}/confirm-not-duplicate")
+    def confirm_not_duplicate(document_id: str) -> dict[str, Any]:
+        try:
+            return storage.confirm_not_duplicate(document_id)
+        except KeyError as exc:
+            raise HTTPException(status_code=404, detail="Document not found") from exc
+
+    @app.post("/api/documents/{document_id}/escalate-policy")
+    def escalate_policy(document_id: str) -> dict[str, Any]:
+        try:
+            return storage.escalate_policy_review(document_id)
+        except KeyError as exc:
+            raise HTTPException(status_code=404, detail="Document not found") from exc
+
+    @app.post("/api/documents/{document_id}/policy-exception")
+    async def policy_exception(document_id: str, request: Request) -> dict[str, Any]:
+        try:
+            storage.get_document(document_id)
+        except KeyError as exc:
+            raise HTTPException(status_code=404, detail="Document not found") from exc
+        payload = await request.json()
+        return storage.record_policy_exception(document_id, str(payload.get("reason") or ""))
+
+    @app.post("/api/documents/{document_id}/abandon-review")
+    def abandon_review(document_id: str) -> dict[str, Any]:
+        try:
+            return storage.abandon_review(document_id)
+        except KeyError as exc:
+            raise HTTPException(status_code=404, detail="Document not found") from exc
+
+    @app.get("/api/documents/{document_id}/action-plan")
+    def document_action_plan(document_id: str) -> dict[str, Any]:
+        try:
+            document = storage.get_document(document_id)
+        except KeyError as exc:
+            raise HTTPException(status_code=404, detail="Document not found") from exc
+        return {"steps": build_action_plan(document)}
+
+    @app.get("/api/agent/config")
+    def agent_config() -> dict[str, Any]:
+        config = {
+            "model": settings.llm_model,
+            "thinking": settings.llm_thinking,
+            "reasoning_effort": settings.llm_reasoning_effort,
+        }
+        enabled = bool(settings.llm_api_key)
+        return {
+            "enabled": enabled,
+            "config": config,
+            "agent_enabled": enabled,
+            "agent_config": config,
+        }
+
+    @app.patch("/api/documents/{document_id}")
+    async def patch_document(document_id: str, request: Request) -> dict[str, Any]:
+        try:
+            current = storage.get_document(document_id)
+        except KeyError as exc:
+            raise HTTPException(status_code=404, detail="Document not found") from exc
+        payload = await request.json()
+        fields_patch = payload.get("fields", payload)
+        fields = merge_fields(current["fields"], fields_patch)
+        validation = validate_invoice_fields(fields)
+        intelligence = build_field_intelligence(
+            fields,
+            ocr_text=current["ocr_text"],
+            source=current.get("extraction_source", "rules"),
+        )
+        stage = decide_processing_stage(fields, intelligence, {"status": "warning" if not validation.get("valid") else "unchecked"})
+        return storage.update_document_fields(
+            document_id,
+            fields,
+            validation,
+            field_confidence=intelligence["field_confidence"],
+            field_sources=intelligence["field_sources"],
+            low_confidence_fields=intelligence["low_confidence_fields"],
+            processing_stage=stage,
+        )
+
+    @app.get("/api/transactions")
+    def list_transactions() -> list[dict[str, Any]]:
+        return storage.list_transactions()
+
+    @app.post("/api/transactions/seed", status_code=201)
+    def seed_transactions() -> JSONResponse:
+        return JSONResponse(storage.seed_demo_transactions(), status_code=201)
+
+    @app.post("/api/documents/{document_id}/match")
+    def match_document(document_id: str) -> dict[str, Any]:
+        try:
+            document = ensure_document_read(document_id)["document"]
+        except KeyError as exc:
+            raise HTTPException(status_code=404, detail="Document not found") from exc
+        result = score_transaction_match(document["fields"], storage.list_transactions())
+        storage.update_document_match(document_id, result)
+        infer_reimbursement_mode_from_match(document_id, result)
+        return result
+
+    @app.post("/api/documents/{document_id}/policy-check")
+    def policy_check_document(document_id: str) -> dict[str, Any]:
+        try:
+            ensure_document_read(document_id)
+        except KeyError as exc:
+            raise HTTPException(status_code=404, detail="Document not found") from exc
+        return run_policy_check_for_document(document_id)
+
+    @app.post("/api/documents/{document_id}/reimbursement")
+    async def set_document_reimbursement(document_id: str, request: Request) -> dict[str, Any]:
+        try:
+            storage.get_document(document_id)
+        except KeyError as exc:
+            raise HTTPException(status_code=404, detail="Document not found") from exc
+        payload = await request.json()
+        mode = payload.get("mode")
+        info = payload.get("info") or {}
+        if "info" in payload and not isinstance(info, dict):
+            raise HTTPException(status_code=422, detail="info must be an object")
+        mode_source = "manual" if mode is not None else None
+        storage.update_document_reimbursement(
+            document_id,
+            mode=normalize_reimbursement_mode(mode) if mode is not None else None,
+            mode_source=mode_source,
+            info=info if "info" in payload else None,
+        )
+        run_policy_check_for_document(document_id)
+        return storage.get_document(document_id)
+
+    @app.get("/api/dashboard")
+    def dashboard() -> dict[str, Any]:
+        return build_dashboard(
+            storage.list_documents(),
+            storage.list_expense_records(),
+            storage.list_all_audit_events(),
+            agent_document_ids=storage.document_ids_with_agent_runs(),
+        )
+
+    @app.get("/api/audit/recent")
+    def recent_audit(limit: int = 6) -> list[dict[str, Any]]:
+        items: list[dict[str, Any]] = []
+        safe_limit = max(1, min(limit, 20))
+        for event in reversed(storage.list_all_audit_events()):
+            try:
+                document = storage.get_document(event["document_id"])
+                filename = document["filename"]
+            except KeyError:
+                filename = "未知票据"
+            items.append(
+                {
+                    **event,
+                    "document_filename": filename,
+                    "agent_sentence": f"Agent 刚刚处理了 {filename}：{event['title']}",
+                }
+            )
+            if len(items) >= safe_limit:
+                break
+        return items
+
+    @app.get("/api/documents/{document_id}/audit")
+    def document_audit(document_id: str) -> list[dict[str, Any]]:
+        try:
+            storage.get_document(document_id)
+        except KeyError as exc:
+            raise HTTPException(status_code=404, detail="Document not found") from exc
+        return storage.list_audit_events(document_id)
+
+    def _run_agent_events(document_id: str, user_instruction: str = "") -> Iterator[dict[str, Any]]:
+        """观察-思考-行动闭环的唯一实现：边跑边 yield 进度事件。
+
+        最后一定会 yield 一个 `{"type": "done", "run_id", "status", "plan", "steps"}`
+        （文档不存在时改为 `{"type": "error", "detail": ...}`）。同步端点 `agent_run`
+        和流式端点 `agent_run_stream` 都只是这份生成器的两种不同"消费方式"。
+        """
+
+        try:
+            storage.get_document(document_id)
+        except KeyError:
+            yield {"type": "error", "detail": "Document not found"}
+            return
+        user_instruction = user_instruction.strip()
+        if user_instruction:
+            storage.record_audit_event(
+                document_id,
+                "agent_user_instruction",
+                "用户补充了本轮 Agent 指令",
+                {"message": user_instruction},
+            )
+
+        yield {
+            "type": "tool_call_started",
+            "tool_name": "extract_fields",
+            "display_name": tool_display_name("extract_fields"),
+        }
+        try:
+            read_result = ensure_document_read(document_id)
+        except HTTPException as exc:
+            yield {
+                "type": "tool_call_finished",
+                "tool_name": "extract_fields",
+                "display_name": tool_display_name("extract_fields"),
+                "status": "failed",
+                "error": str(exc.detail),
+                "summary": "票据原件读取失败，已停止本轮 Agent 处理。",
+            }
+            yield {"type": "error", "detail": str(exc.detail)}
+            return
+        read_document = read_result["document"]
+        read_summary = "我已基于上传阶段 OCR 完成字段理解并回填结构化字段。"
+        if read_result["already_read"]:
+            read_summary = "票据字段已经理解过，我已复用现有 OCR 与字段结果。"
+        if read_document.get("duplicate_of"):
+            read_summary += " 发现疑似重复记录，后续将转入人工复核。"
+        yield {
+            "type": "tool_call_finished",
+            "tool_name": "extract_fields",
+            "display_name": tool_display_name("extract_fields"),
+            "status": "completed",
+            "summary": read_summary,
+            "output": {
+                "extraction_source": read_document.get("extraction_source"),
+                "valid": read_document.get("validation", {}).get("valid"),
+                "duplicate_of": read_document.get("duplicate_of"),
+                "low_confidence_fields": read_document.get("low_confidence_fields", []),
+            },
+        }
+
+        context = build_agent_context(document_id, user_instruction=user_instruction)
+        document = context["document"]
+
+        if not settings.llm_api_key:
+            plan = build_rule_based_plan(document)
+            if user_instruction:
+                plan.goal = f"{plan.goal}（结合用户补充指令）"
+                plan.observations.insert(0, f"用户补充指令：{user_instruction}")
+            plan.observations.insert(0, "未启用真实 DeepSeek Agent，已进入规则兜底")
+            plan.public_rationale = "未启用真实 DeepSeek Agent，系统使用确定性规则生成受控计划。"
+            plan.source = "rules-fallback"
+            plan_payload = plan.to_dict()
+            run = storage.create_agent_run(
+                document_id,
+                plan_payload,
+                model=settings.llm_model,
+                thinking=settings.llm_thinking,
+                reasoning_effort=settings.llm_reasoning_effort,
+            )
+            yield {"type": "plan_ready", "source": plan.source, "goal": plan.goal}
+            yield from execute_plan_actions_stream(run["id"], document_id, plan_payload["next_actions"])
+        else:
+            run = storage.create_agent_run(
+                document_id,
+                {
+                    "source": "deepseek-react-loop",
+                    "goal": "DeepSeek Agent 正在执行观察-思考-行动闭环",
+                    "observations": [],
+                    "risk_level": "medium",
+                    "next_actions": [],
+                    "human_confirmation_required": False,
+                    "public_rationale": "",
+                },
+                model=settings.llm_model,
+                thinking=settings.llm_thinking,
+                reasoning_effort=settings.llm_reasoning_effort,
+            )
+            yield {"type": "run_started", "run_id": run["id"]}
+
+            def executor(action: dict[str, Any]) -> dict[str, Any]:
+                return execute_agent_tool(document_id, run["id"], action)
+
+            result = None
+            for event in expense_agent.run_react_loop_stream(context, executor):
+                if event["type"] == "result":
+                    result = event["result"]
+                else:
+                    yield event
+
+            if result.fallback:
+                plan = build_rule_based_plan(storage.get_document(document_id))
+                friendly_reason = humanize_llm_error(result.fallback_reason)
+                technical_reason = sanitize_technical_detail(result.fallback_reason)
+                plan.observations.insert(0, friendly_reason)
+                plan.public_rationale = friendly_reason
+                plan.source = "rules-after-llm-error"
+                storage.update_agent_run_plan(run["id"], plan.to_dict())
+                yield {
+                    "type": "fallback_to_rules",
+                    "message": friendly_reason,
+                    "reason": technical_reason,
+                }
+                yield from execute_plan_actions_stream(run["id"], document_id, plan.to_dict()["next_actions"])
+            else:
+                storage.update_agent_run_plan(run["id"], result.plan.to_dict())
+
+        steps = storage.list_agent_run_steps(run["id"])
+        yield from ensure_submit_confirmation_step(run["id"], document_id, steps)
+        steps = storage.list_agent_run_steps(run["id"])
+        status = resolve_agent_run_status(document_id, steps)
+        run = storage.update_agent_run_status(run["id"], status)
+        plan_payload = {
+            "goal": run["goal"],
+            "observations": run["observations"],
+            "risk_level": run["risk_level"],
+            "next_actions": run["next_actions"],
+            "human_confirmation_required": run["human_confirmation_required"],
+            "public_rationale": run["public_rationale"],
+            "source": run["source"],
+        }
+        yield {
+            "type": "done",
+            "run_id": run["id"],
+            "status": run["status"],
+            "plan": plan_payload,
+            "steps": run["steps"],
+        }
+
+    @app.post("/api/documents/{document_id}/agent-run")
+    def agent_run(document_id: str, payload: dict[str, Any] | None = Body(default=None)) -> dict[str, Any]:
+        user_instruction = normalize_agent_message(payload)
+        final: dict[str, Any] | None = None
+        for event in _run_agent_events(document_id, user_instruction=user_instruction):
+            if event["type"] == "error":
+                raise HTTPException(status_code=404, detail=event["detail"])
+            if event["type"] == "done":
+                final = event
+        assert final is not None
+        return {
+            "run_id": final["run_id"],
+            "status": final["status"],
+            "plan": final["plan"],
+            "steps": final["steps"],
+        }
+
+    @app.post("/api/documents/{document_id}/agent-run-stream")
+    async def agent_run_stream(document_id: str, request: Request) -> StreamingResponse:
+        user_instruction = await read_agent_message_from_request(request)
+
+        def gen() -> Iterator[str]:
+            for event in _run_agent_events(document_id, user_instruction=user_instruction):
+                yield f"data: {json.dumps(event, ensure_ascii=False, default=str)}\n\n"
+
+        return StreamingResponse(gen(), media_type="text/event-stream")
+
+    @app.get("/api/documents/{document_id}/agent-runs")
+    def agent_runs(document_id: str) -> list[dict[str, Any]]:
+        try:
+            storage.get_document(document_id)
+        except KeyError as exc:
+            raise HTTPException(status_code=404, detail="Document not found") from exc
+        return storage.list_agent_runs(document_id)
+
+    @app.post("/api/documents/{document_id}/agent-confirm")
+    async def agent_confirm(document_id: str, request: Request) -> dict[str, Any]:
+        try:
+            storage.get_document(document_id)
+        except KeyError as exc:
+            raise HTTPException(status_code=404, detail="Document not found") from exc
+        payload = await request.json()
+        run_id = payload.get("run_id")
+        try:
+            run = storage.get_agent_run(run_id)
+        except KeyError as exc:
+            raise HTTPException(status_code=404, detail="Agent run not found") from exc
+        if run["document_id"] != document_id:
+            raise HTTPException(status_code=409, detail="Agent run 与票据不匹配")
+        if run["status"] != "waiting_confirmation":
+            raise HTTPException(status_code=409, detail="当前 Agent 运行没有等待确认的高影响动作")
+
+        storage.record_audit_event(
+            document_id,
+            "agent_confirmation_recorded",
+            "人工已确认 Agent 高影响动作",
+            {"run_id": run_id},
+        )
+        result = await run_in_threadpool(perform_browser_submission, document_id)
+        storage.update_pending_agent_step(
+            run_id,
+            "submit_expense_form",
+            "completed",
+            output_payload=result,
+        )
+        final_status = "submitted" if result.get("success") and settings.run_automation else "confirmed_test_mode"
+        storage.update_agent_run_status(run_id, final_status, confirmed=True)
+        return result
+
+    @app.post("/api/documents/{document_id}/agent-reject")
+    async def agent_reject(document_id: str, request: Request) -> dict[str, Any]:
+        try:
+            storage.get_document(document_id)
+        except KeyError as exc:
+            raise HTTPException(status_code=404, detail="Document not found") from exc
+        payload = await request.json()
+        run_id = payload.get("run_id")
+        reason = str(payload.get("reason") or "").strip() or "人工驳回，未提供原因"
+        try:
+            run = storage.get_agent_run(run_id)
+        except KeyError as exc:
+            raise HTTPException(status_code=404, detail="Agent run not found") from exc
+        if run["document_id"] != document_id:
+            raise HTTPException(status_code=409, detail="Agent run 与票据不匹配")
+        if run["status"] != "waiting_confirmation":
+            raise HTTPException(status_code=409, detail="当前 Agent 运行没有等待确认的高影响动作")
+
+        storage.record_audit_event(
+            document_id,
+            "agent_confirmation_rejected",
+            "人工驳回了 Agent 的提交请求",
+            {"run_id": run_id, "reason": reason},
+        )
+        storage.update_pending_agent_step(
+            run_id,
+            "submit_expense_form",
+            "blocked",
+            output_payload={"message": "人工驳回，未执行提交"},
+            error=reason,
+        )
+        run = storage.update_agent_run_status(run_id, "needs_human_review")
+        return {"run_id": run_id, "status": run["status"], "reason": reason}
+
+    @app.post("/api/documents/{document_id}/submit")
+    def submit_document(document_id: str) -> dict[str, Any]:
+        try:
+            storage.get_document(document_id)
+        except KeyError as exc:
+            raise HTTPException(status_code=404, detail="Document not found") from exc
+        return perform_browser_submission(document_id)
+
+    @app.get("/api/expense-records")
+    def list_expense_records() -> list[dict[str, Any]]:
+        return storage.list_expense_records()
+
+    @app.get("/expense/new", response_class=HTMLResponse)
+    def expense_form(request: Request) -> HTMLResponse:
+        return templates.TemplateResponse(request, "expense_form.html", {"request": request})
+
+    @app.post("/expense/submit")
+    def submit_expense_form(
+        document_id: str = Form(""),
+        document_type: str = Form(""),
+        seller_name: str = Form(""),
+        invoice_code: str = Form(""),
+        invoice_number: str = Form(""),
+        issue_date: str = Form(""),
+        buyer_name: str = Form(""),
+        buyer_tax_id: str = Form(""),
+        subtotal_amount: str = Form(""),
+        tax_amount: str = Form(""),
+        total_amount: str = Form(""),
+        category: str = Form(""),
+        payment_method: str = Form(""),
+        line_items: str = Form(""),
+        notes: str = Form(""),
+    ) -> RedirectResponse:
+        fields = normalize_fields(
+            {
+                "document_id": document_id,
+                "document_type": document_type,
+                "seller_name": seller_name,
+                "invoice_code": invoice_code,
+                "invoice_number": invoice_number,
+                "issue_date": issue_date,
+                "buyer_name": buyer_name,
+                "buyer_tax_id": buyer_tax_id,
+                "subtotal_amount": subtotal_amount,
+                "tax_amount": tax_amount,
+                "total_amount": total_amount,
+                "category": category,
+                "payment_method": payment_method,
+                "line_items": line_items,
+                "notes": notes,
+            }
+        )
+        fields["document_id"] = document_id
+        record = storage.record_expense(fields)
+        return RedirectResponse(f"/expense/success/{record['id']}", status_code=303)
+
+    @app.get("/expense/success/{record_id}", response_class=HTMLResponse)
+    def expense_success(request: Request, record_id: str) -> HTMLResponse:
+        records = storage.list_expense_records()
+        record = next((item for item in records if item["id"] == record_id), None)
+        if not record:
+            raise HTTPException(status_code=404, detail="Expense record not found")
+        return templates.TemplateResponse(
+            request, "expense_success.html", {"request": request, "record": record}
+        )
+
+    @app.api_route(
+        "/{full_path:path}",
+        methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+        response_class=HTMLResponse,
+        include_in_schema=False,
+    )
+    def spa_fallback(request: Request, full_path: str) -> FileResponse:
+        blocked_prefixes = ("api", "api/", "static", "static/", "expense", "expense/", "screenshots", "screenshots/", "health")
+        if request.method != "GET" or full_path.startswith(blocked_prefixes):
+            raise HTTPException(status_code=404, detail="Not found")
+        return spa_shell()
+
+    return app
+
+
+app = create_app()

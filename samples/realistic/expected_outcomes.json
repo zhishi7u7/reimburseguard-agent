@@ -1,0 +1,30 @@
+{
+  "2026-06-28_cloud_service_invoice.pdf": {
+    "merchant": "北京智联云服务有限公司",
+    "amount": 1180.0,
+    "category": "办公/云服务",
+    "expected_policy": "pass",
+    "expected_match": "TX20260628001"
+  },
+  "2026-06-29_ride_receipt.png": {
+    "merchant": "城际出行服务有限公司",
+    "amount": 86.0,
+    "category": "交通出行",
+    "expected_policy": "warning",
+    "expected_match": "TX20260629003"
+  },
+  "2026-06-30_business_meal_receipt.png": {
+    "merchant": "南门里商务简餐",
+    "amount": 286.0,
+    "category": "餐饮",
+    "expected_policy": "warning",
+    "expected_match": "TX20260630008"
+  },
+  "2026-07-01_hotel_statement.pdf": {
+    "merchant": "杭城悦庭酒店管理有限公司",
+    "amount": 2388.0,
+    "category": "差旅住宿",
+    "expected_policy": "blocked",
+    "expected_match": "TX20260701002"
+  }
+}

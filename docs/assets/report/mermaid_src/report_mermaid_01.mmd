@@ -1,0 +1,27 @@
+flowchart TD
+    accTitle: 智票 Agent 总体流程
+    accDescr: 展示票据从上传采集、OCR、Agent 字段理解、交易匹配、政策校验、人工确认到浏览器提交和审计留痕的端到端流程
+
+    upload([📥 上传票据]) --> ocr[🔍 OCR 或 PDF 文本解析]
+    ocr --> queue[📋 进入待 Agent 队列]
+    queue --> agent[🧠 Agent 理解字段]
+    agent --> confidence[📊 字段置信度计算]
+    confidence --> match[💰 企业卡交易匹配]
+    match --> policy[🛡️ 报销政策校验]
+    policy --> decision{🔍 是否可提交}
+    decision -->|通过| confirm[👤 人工确认高影响动作]
+    decision -->|异常| review[⚠️ 人工复核]
+    confirm --> browser[🌐 Playwright 自动填表]
+    browser --> audit([📝 日志截图与审计])
+    review --> agent
+
+    classDef start fill:#ede9fe,stroke:#7c3aed,stroke-width:2px,color:#3b0764
+    classDef process fill:#dbeafe,stroke:#2563eb,stroke-width:2px,color:#1e3a5f
+    classDef decision fill:#fef9c3,stroke:#ca8a04,stroke-width:2px,color:#713f12
+    classDef success fill:#dcfce7,stroke:#16a34a,stroke-width:2px,color:#14532d
+    classDef warning fill:#fee2e2,stroke:#dc2626,stroke-width:2px,color:#7f1d1d
+
+    class upload,audit start
+    class ocr,queue,agent,confidence,match,policy,confirm,browser process
+    class decision decision
+    class review warning

@@ -1,0 +1,65 @@
+erDiagram
+    accTitle: 智票 Agent 数据模型
+    accDescr: 展示票据、交易、政策结果、Agent 运行步骤、自动化运行和审计事件之间的核心关系
+
+    DOCUMENTS ||--o{ AGENT_RUNS : "has"
+    AGENT_RUNS ||--o{ AGENT_RUN_STEPS : "contains"
+    DOCUMENTS ||--o{ POLICY_RESULTS : "produces"
+    DOCUMENTS ||--o{ AUTOMATION_RUNS : "submits"
+    DOCUMENTS ||--o{ AUDIT_EVENTS : "records"
+    TRANSACTIONS ||--o{ DOCUMENTS : "matches"
+
+    DOCUMENTS {
+        text id PK "票据ID"
+        text filename "文件名"
+        text ocr_text "OCR原文"
+        json fields_json "结构化字段"
+        json validation_json "字段校验"
+        text policy_status "政策状态"
+        text processing_stage "处理阶段"
+    }
+
+    TRANSACTIONS {
+        text id PK "交易ID"
+        text merchant "商户"
+        real amount "金额"
+        text transaction_date "交易日期"
+        text status "匹配状态"
+    }
+
+    AGENT_RUNS {
+        text id PK "运行ID"
+        text document_id FK "票据ID"
+        text status "运行状态"
+        json plan_json "公开计划"
+    }
+
+    AGENT_RUN_STEPS {
+        text id PK "步骤ID"
+        text run_id FK "运行ID"
+        text tool_name "工具名"
+        text status "步骤状态"
+        json output_json "工具输出"
+    }
+
+    POLICY_RESULTS {
+        text id PK "结果ID"
+        text document_id FK "票据ID"
+        text status "政策状态"
+        json result_json "规则结果"
+    }
+
+    AUTOMATION_RUNS {
+        text id PK "自动化ID"
+        text document_id FK "票据ID"
+        integer success "是否成功"
+        text screenshot_path "截图路径"
+    }
+
+    AUDIT_EVENTS {
+        text id PK "审计ID"
+        text document_id FK "票据ID"
+        text event_type "事件类型"
+        text title "事件标题"
+        json detail_json "事件详情"
+    }

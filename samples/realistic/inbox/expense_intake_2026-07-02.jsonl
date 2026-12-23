@@ -1,0 +1,3 @@
+{"received_at": "2026-07-02T09:18:03+08:00", "from": "billing@cloud-ledger.cn", "subject": "6月云服务资源包账单", "attachment": "2026-06-28_cloud_service_invoice.pdf", "body": "北京智联云服务有限公司已开具企业电子账单凭证，金额 1180.00 元。"}
+{"received_at": "2026-07-02T10:06:41+08:00", "from": "receipt@cityride.cn", "subject": "城际出行服务有限公司电子出行收据", "attachment": "2026-06-29_ride_receipt.png", "body": "行程为虹桥枢纽至静安商务中心，合计 86.00 元。"}
+{"received_at": "2026-07-02T11:22:17+08:00", "from": "notice@yuetinghotel.cn", "subject": "杭城悦庭酒店住宿结算单", "attachment": "2026-07-01_hotel_statement.pdf", "body": "住宿结算单金额 2388.00 元，请按差旅政策复核。"}

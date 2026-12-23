@@ -1,0 +1,26 @@
+sequenceDiagram
+    accTitle: Agent 工具调用闭环
+    accDescr: 展示 DeepSeek Agent 如何观察票据状态、选择工具、接收真实执行结果，并在高影响提交动作前停止等待人工确认
+
+    participant U as 👤 经办人
+    participant F as 🌐 React 工作台
+    participant B as 🖥️ FastAPI 后端
+    participant M as 🧠 DeepSeek Agent
+    participant T as 🔧 白名单工具
+    participant D as 💾 SQLite 审计
+
+    U->>F: 触发 Agent 处理
+    F->>B: POST /agent-run-stream
+    B->>M: 发送票据上下文和工具列表
+    M-->>B: 返回 tool_calls
+    B->>T: 执行 extract/match/policy
+    T-->>B: 返回真实工具结果
+    B->>D: 写入工具步骤和审计事件
+    B->>M: 将结果作为 tool 消息回传
+    M-->>B: 选择 prepare/submit
+    B-->>F: submit 为高影响动作，等待确认
+    U->>F: 批准提交
+    F->>B: POST /agent-confirm
+    B->>T: Playwright 自动填表提交
+    T-->>B: 返回截图和日志
+    B->>D: 保存自动化运行记录

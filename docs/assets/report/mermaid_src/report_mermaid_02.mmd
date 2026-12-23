@@ -1,0 +1,55 @@
+flowchart TB
+    accTitle: 系统分层架构
+    accDescr: 展示智票 Agent 从 React 前端到 FastAPI 后端、DeepSeek Agent、工具能力和 SQLite 数据层的整体架构
+
+    subgraph frontend ["🌐 前端应用层"]
+        dashboard[📊 智能费控控制台]
+        workspace[🧠 Agent 工作台]
+        expense_form[📋 网页报销表单]
+    end
+
+    subgraph backend ["🖥️ 后端服务层"]
+        api[🌐 FastAPI 接口]
+        sse[⚡ SSE 流式事件]
+        validation[🛡️ 字段与政策校验]
+        audit_api[📝 审计服务]
+    end
+
+    subgraph agent_layer ["🧠 Agent 编排层"]
+        deepseek[🧠 DeepSeek-V4-Pro]
+        tool_loop[🔧 Tool Calls 白名单]
+        fallback[🔄 规则兜底模式]
+    end
+
+    subgraph tools ["🔧 能力工具层"]
+        ocr[🔍 RapidOCR/pypdf]
+        match[💰 交易匹配]
+        policy[🛡️ 政策 Agent]
+        playwright[🌐 Playwright]
+    end
+
+    subgraph data ["💾 数据层"]
+        sqlite[(💾 SQLite)]
+        files[(📦 上传文件)]
+        screenshots[(🖼️ 截图证据)]
+    end
+
+    frontend --> api
+    api --> sse
+    api --> agent_layer
+    agent_layer --> tools
+    api --> data
+    tools --> data
+    audit_api --> sqlite
+
+    classDef front fill:#ede9fe,stroke:#7c3aed,stroke-width:2px,color:#3b0764
+    classDef back fill:#dbeafe,stroke:#2563eb,stroke-width:2px,color:#1e3a5f
+    classDef agent fill:#fef9c3,stroke:#ca8a04,stroke-width:2px,color:#713f12
+    classDef tool fill:#dcfce7,stroke:#16a34a,stroke-width:2px,color:#14532d
+    classDef store fill:#f3f4f6,stroke:#6b7280,stroke-width:2px,color:#1f2937
+
+    class dashboard,workspace,expense_form front
+    class api,sse,validation,audit_api back
+    class deepseek,tool_loop,fallback agent
+    class ocr,match,policy,playwright tool
+    class sqlite,files,screenshots store
