@@ -4,6 +4,50 @@
   "evaluation_date": "2026-12-20",
   "cases": [
     {
+      "id": "dup_01",
+      "category": "重复"
+    },
+    {
+      "id": "dup_02",
+      "category": "重复"
+    },
+    {
+      "id": "dup_03",
+      "category": "重复"
+    },
+    {
+      "id": "dup_04",
+      "category": "重复"
+    },
+    {
+      "id": "dup_05",
+      "category": "重复"
+    },
+    {
+      "id": "exception_01",
+      "category": "政策例外"
+    },
+    {
+      "id": "exception_02",
+      "category": "政策例外"
+    },
+    {
+      "id": "low_01",
+      "category": "低置信度/缺件"
+    },
+    {
+      "id": "low_02",
+      "category": "低置信度/缺件"
+    },
+    {
+      "id": "low_03",
+      "category": "低置信度/缺件"
+    },
+    {
+      "id": "low_04",
+      "category": "低置信度/缺件"
+    },
+    {
       "id": "normal_01",
       "category": "正常"
     },
@@ -56,26 +100,6 @@
       "category": "超限"
     },
     {
-      "id": "dup_01",
-      "category": "重复"
-    },
-    {
-      "id": "dup_02",
-      "category": "重复"
-    },
-    {
-      "id": "dup_03",
-      "category": "重复"
-    },
-    {
-      "id": "dup_04",
-      "category": "重复"
-    },
-    {
-      "id": "dup_05",
-      "category": "重复"
-    },
-    {
       "id": "split_01",
       "category": "拆票"
     },
@@ -88,22 +112,6 @@
       "category": "拆票"
     },
     {
-      "id": "low_01",
-      "category": "低置信度/缺件"
-    },
-    {
-      "id": "low_02",
-      "category": "低置信度/缺件"
-    },
-    {
-      "id": "low_03",
-      "category": "低置信度/缺件"
-    },
-    {
-      "id": "low_04",
-      "category": "低置信度/缺件"
-    },
-    {
       "id": "tamper_01",
       "category": "人工改值/篡改"
     },
@@ -114,14 +122,6 @@
     {
       "id": "tamper_03",
       "category": "人工改值/篡改"
-    },
-    {
-      "id": "exception_01",
-      "category": "政策例外"
-    },
-    {
-      "id": "exception_02",
-      "category": "政策例外"
     }
   ]
 }

@@ -420,7 +420,7 @@ def main() -> None:
     for case in cases:
         path = CASES_DIR / f"{case['id']}.json"
         path.write_text(json.dumps(case, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-    (CASES_DIR / "index.json").write_text(
+    (ROOT / "cases_manifest.json").write_text(
         json.dumps(
             {
                 "version": "1.0",
