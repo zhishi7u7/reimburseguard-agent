@@ -233,6 +233,8 @@ python -m pytest tests -q
 cd frontend && npm install && npm test -- --run && npm run build
 ```
 
+仓库附带的 [.github/workflows/ci.yml](.github/workflows/ci.yml) 会在 push/PR 时跑后端测试、前端测试与构建，并执行 `python -m eval.run --mode rule` 与基线对比评测（均不依赖 API Key）。
+
 本次交付时实测：
 
 - 后端：**113 passed**（包含原有 84 项测试与新增政策引擎、风控、评测台、看板统计测试；`tests/conftest.py` 为旧版 2026-07 固定样例冻结 `APP_TODAY=2026-07-10`，新测试使用显式 `evaluation_date`）
