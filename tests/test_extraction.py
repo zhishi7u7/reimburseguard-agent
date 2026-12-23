@@ -63,6 +63,22 @@ def test_fallback_extracts_table_style_line_items_from_pdf_text():
     assert fields["confidence"] >= 0.55
 
 
+def test_fallback_extracts_inline_table_header_line_item_from_pdf_text():
+    text = """
+    企业电子账单凭证
+    发票代码: DZ202606300112
+    发票号码: ZY202606300156
+    开票日期: 2026年06月30日
+    销售方名称: 上海智造科技有限公司
+    价税合计: ￥109.00
+    项目名称 规格/数量 金额
+    云服务订阅 1 套 / 月度 ￥109.00
+    """
+
+    fields = fallback_extract_fields(text)
+    assert fields["line_items"] == [{"name": "云服务订阅", "amount": 109.0, "quantity": None}]
+
+
 def test_parse_llm_json_accepts_code_fenced_json():
     raw = """```json
     {

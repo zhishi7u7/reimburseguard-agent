@@ -85,6 +85,19 @@ def _extract_line_item_name(text: str) -> str:
             for candidate in lines[index + 1 : index + 8]:
                 if _looks_like_item_name(candidate):
                     return candidate
+    for index, line in enumerate(lines):
+        if re.search(r"(?:项目名称|商品名称|明细).*(?:规格|数量|金额|单价)", line):
+            for candidate in lines[index + 1 : index + 6]:
+                if re.search(r"(?:规格|数量|金额|单价|凭证编号|备注)", candidate):
+                    continue
+                name = re.sub(r"[￥¥]\s*\d.*$", "", candidate).strip()
+                name = re.sub(
+                    r"\s+\d+(?:\.\d+)?\s*(?:套|个|张|份|件|次|晚|天|间夜|人|项|批|趟)?(?:\s*/\s*\S+)?$",
+                    "",
+                    name,
+                ).strip()
+                if name and _looks_like_item_name(name):
+                    return name
     return ""
 
 
