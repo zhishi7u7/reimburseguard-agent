@@ -1,8 +1,8 @@
-# ExpenseFlow Agent Open Source Release Implementation Plan
+# ReimburseGuard Open Source Release Implementation Plan
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Publish a secure, bilingual, reproducible public repository at `ColdMountWillow/expenseflow-agent`.
+**Goal:** Publish a secure, bilingual, reproducible public repository at `ColdMountWillow/reimburseguard`.
 
 **Architecture:** Preserve the existing application architecture. The release work changes only repository metadata, public documentation, sample identities, and ignore rules before initializing and publishing Git history.
 
@@ -12,7 +12,7 @@
 
 - Never commit `.env.local`, credentials, runtime databases, uploads, or temporary files.
 - Do not publish personal coursework reports, student identifiers, or the original assignment PDF.
-- Use repository name `expenseflow-agent`, product name `ExpenseFlow Agent`, and MIT License.
+- Use repository name `reimburseguard`, product name `ReimburseGuard`, and MIT License.
 - README must provide both Chinese and English introductions.
 
 ---
@@ -59,6 +59,6 @@
 - Create: Git metadata and GitHub repository
 
 - [ ] Initialize `main`, stage only the approved public file set, and commit.
-- [ ] Create public repository `ColdMountWillow/expenseflow-agent` and push `main`.
+- [ ] Create public repository `ColdMountWillow/reimburseguard` and push `main`.
 - [ ] Verify repository visibility, default branch, description, and URL through GitHub API.
 

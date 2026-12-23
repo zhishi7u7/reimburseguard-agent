@@ -129,9 +129,8 @@ export function RiskPanel({document}: {document: DocumentRecord}) {
                       {check.evidence.map((item, index) => (
                         <div className="risk-evidence" key={`${check.key}-${item.field}-${index}`}>
                           <span className="risk-evidence-field">{item.field}</span>
-                          <span className="risk-evidence-value">{displayValue(item.value)}</span>
-                          <ArrowRight size={13} aria-hidden="true" />
-                          <span className="risk-evidence-compare">{displayValue(item.compared_to)}</span>
+                          <span className="risk-evidence-value">当前 {displayValue(item.value)}</span>
+                          <span className="risk-evidence-compare">对比 {displayValue(item.compared_to)}</span>
                           {item.expected !== undefined && item.expected !== null && (
                             <span className="risk-evidence-expected">期望 {displayValue(item.expected)}</span>
                           )}

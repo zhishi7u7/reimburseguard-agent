@@ -1,57 +1,104 @@
-# ExpenseFlow Agent / 智票 Agent
+# ReimburseGuard 智票风控 Agent
 
-> Agentic Receipt Intelligence and Expense Automation  
-> 智能票据理解、费用合规校验与报销流程自动化
+> 把报销 demo 升级成可信费控 Agent：政策可配置、风险可拦截、效果可度量。
 
-智能票据处理与网页报销自动填表系统。系统支持上传票据时先完成 OCR/文本提取并进入处理队列，再由 Agent 理解 OCR 文本、抽取结构化字段、匹配交易、校验政策，人工确认后通过 Playwright 自动填写自建报销网页表单。
+ReimburseGuard 是面向中小企业财务与员工的报销风控工作台。它把票据处理主闭环——**上传 → OCR → 字段抽取 → 交易匹配 → 政策/风控 → 人工复核 → 确认 → 浏览器提交 → 审计留痕**——建在一个可版本化的规则引擎、可解释的 0–100 风险评分和可离线复现的评测台上。后端使用 FastAPI + SQLite，前端为 React SPA（Vite 预构建至 `app/static/spa`），OCR 使用 RapidOCR，LLM 兼容 DeepSeek/OpenAI 接口并在无 Key 时确定性规则兜底。
+
+## 项目截图
+
+| 处理台：统一工作台与票据队列 | 政策中心：版本化规则库 |
+| --- | --- |
+| ![处理台](docs/assets/screenshots/01_dashboard.png) | ![政策中心](docs/assets/screenshots/02_policy_center.png) |
+| **政策试算：选票复算、返回命中条款** | **复核页风控面板：风险分环、evidence、改值 diff** |
+| ![政策试算](docs/assets/screenshots/02b_policy_simulator.png) | ![风控面板](docs/assets/screenshots/03_risk_panel.png) |
+| **看板：风险分布与拦截统计** | **离线评测报告：基线 vs 改进后** |
+| ![看板风险统计](docs/assets/screenshots/05_dashboard_risk.png) | ![评测报告](docs/assets/screenshots/04_eval_report.png) |
+
+更多截图见 [docs/assets/screenshots](docs/assets/screenshots/)，可视化评测报告见 [docs/eval_report.html](docs/eval_report.html)。
 
 ## 核心能力
 
-- 智能费控控制台：首页按上传入口、票据队列、核心指标、运营分析串行展开，突出 Agent 成功率、异常票据、节省时间、处理漏斗和分类支出。
-- 多入口采集：本地上传带真实进度、批量上传 API、收件箱采集导入；导入阶段完成 OCR 原文提取，队列即时高亮并等待 Agent 理解字段。
-- OCR 先行、Agent 理解：上传阶段只做 OCR/文本提取，不提前抽取结构化字段、去重或提交；Agent 阶段负责字段理解、置信度、交易匹配、政策校验和提交编排。
-- 真实字段级置信度：DeepSeek 返回字段自评置信度，后端再融合 OCR 命中、格式合法性和金额合计一致性，形成差异化字段置信度与低置信度复核提示。
-- 票据证据快照：审核页优先展示原始票据大图/PDF 内联预览、关键事实、整体置信度和抽取来源，原始票据与 Playwright 截图可放大查看，非图片/PDF 可新标签打开。
-- 友好消息净化：系统提示与业务备注分离，原始异常和密钥片段不会直接出现在用户可见文案中。
-- 企业卡交易匹配：基于商户、日期、金额、类别匹配企业卡交易池。
-- 政策 Agent：重复票据、金额上限、类别阈值、交易缺失、关键字段置信度校验。
-- DeepSeek Agent 智能处理：V4-Pro 思考模式驱动观察-思考-行动闭环，逐步选择白名单工具、依据真实执行结果决策下一步，后端受控执行。
-- 提交闭环保险丝：DeepSeek 若完成“匹配 / 政策 / 准备提交”后只给出口头结论，后端会在可提交态下补齐受控 `submit_expense_form` 待确认步骤，保证合规票据能走到人工确认、浏览器提交和留痕。
-- 多轮 Agent 对话：工作台支持像代码 Agent 一样连续追加指令；用户输入会真实随 `/agent-run` 或 `/agent-run-stream` 进入本轮上下文并写入审计，而不是只显示在前端。
-- Agent 实时可见：工作台左栏展示相位轨、工具调用和人工确认；右栏字段、交易、政策卡片会随当前工具呼吸高亮，明确显示 Agent 正在更新哪里。
-- 人机协同复核：低置信度、缺字段、疑似重复或政策风险会进入分型人工复核卡片，可定位字段、确认非重复、重新校验、转交审批、说明例外原因或放弃处理，所有动作都会写入审计。
-- 审计留痕：上传、抽取、匹配、政策校验、自动化提交全程记录。
-- 可控自动化：政策拦截的票据禁止自动提交，合规票据由 Playwright 自动填表并截图；关闭浏览器自动化时也会生成“模拟提交成功”运行记录，保证验收留痕可见。
-- 稳定演示治理：支持一键重置演示数据，重复演示前清空票据、运行和审计记录，保留交易池与政策规则。
+- **政策即代码（Policy-as-Code）**：默认制度存 `policies/default_policy.yaml`，加载进 SQLite 的 `policies`、`policy_rules` 表；支持 draft / active / archived 版本切换、规则增删改、启停与优先级。规则类型包括 `amount_limit`（按次/晚/天/人/人天，支持 category、city_tier、grade 作用域）、`category_threshold`、`require_approval_over`、`submission_window_days`、`duplicate_policy`、`allowed_categories`、`risk_threshold`。
+- **可解释求值引擎**：按 priority 求值；同一条件命中多条时，作用域更具体的规则优先。返回 `status`、`blockers`、`warnings`、`explanations`、`required_approvals` 与 `matched_rules`（含 `rule_id`、`rule_key`、`effect`、`detail`、`clause_ref`、`priority`）。每次评估写入 `policy_evaluations`，审计事件中包含 `policy_id`、`policy_version` 与命中条款。
+- **风控层（Risk Layer）**：发票号 NFKC 规范化（去空格、全角转半角）后**跨员工全历史查重**；规范化销售方 + 开票日期 ±1 天 + 金额的指纹查重；文件 SHA-256 查重；同销售方/同购买方 3 天内合计超过类别上限的拆票识别；购买方名称/税号与公司档案一致性校验；未来开票日期、非正金额、异常币种拦截；人工改值快照与 diff（金额调高与身份字段篡改记 high）。所有检查返回结构化 `evidence`，风险分按权重汇总到 0–100，默认风险阈值 70 由政策配置。
+- **人工复核与可控自动化**：风险命中、低置信度或政策拦截会阻止自动提交；复核页展示风险分环、命中检查项、当前值/对比值/期望值/原件 id、人工改值前后 diff。合规票据仍需人工确认后才由 Playwright 填写并提交报销表单；`RUN_AUTOMATION=0` 时记录模拟提交留痕。
+- **评测台（Eval Harness）**：`eval/cases/` 含 30 条程序生成的合成用例（正常 8、超限 5、重复 5、拆票 3、低置信度/缺件 4、人工改值/篡改 3、政策例外 2），图片均由 `eval/generate_cases.py` 生成，无任何真实票据。`rule` 模式完全离线，输出 JSON 与 Markdown 报告；`llm` 模式调用 DeepSeek（本次未运行，见下文）。
+- **安全与合规基线**：密钥只来自环境变量或本机 `.env.local`（已 gitignore），不写入仓库、日志或截图；不落库原始 reasoning；保留根目录 `LICENSE` 与原版权声明。
 
-## 运行
+## 架构
 
-### 直接运行已构建版本
+```mermaid
+flowchart LR
+    subgraph UI["React SPA (Vite 预构建)"]
+        D[处理台 / 上传]
+        PC[政策中心 / 试算]
+        RV[复核页 / 风控面板]
+        DB[风险分布看板]
+    end
 
-```powershell
+    subgraph API["FastAPI 应用层"]
+        DOC["/api/documents/*"]
+        POL["/api/policies/*"]
+        DASH["/api/dashboard"]
+    end
+
+    subgraph PIPE["票据处理管线"]
+        OCR["RapidOCR / pypdf / 文本"] --> EX["字段抽取（LLM 或规则兜底）"]
+        EX --> MATCH["企业卡交易匹配"]
+        MATCH --> RISK["Risk Layer\n查重 / 拆票 / 抬头 / 合法性 / 改值"]
+        RISK --> POLENG["Policy Engine\nYAML/SQLite 规则求值"]
+        POLENG --> AUDIT["审计 + policy_evaluations"]
+    end
+
+    subgraph DATA["SQLite + 文件"]
+        DBF[("documents / policies\npolicy_rules / audit_events")]
+        PROF["config/company_profile.yaml"]
+        DEF["policies/default_policy.yaml"]
+    end
+
+    subgraph SUBMIT["提交与评测"]
+        AG["受控 Agent 循环\n白名单工具 / 人工确认"] --> PW["Playwright 填表截图"]
+        EV["eval.run\n30 条合成用例"] --> RPT["report.json / report.md\nbaseline_report.*"]
+    end
+
+    D --> DOC
+    PC --> POL
+    RV --> DOC
+    DB --> DASH
+    DOC --> OCR
+    POL --> POLENG
+    DASH --> DBF
+    POLENG --> DBF
+    RISK --> PROF
+    POLENG --> DEF
+    RISK --> AG
+    POLENG --> AG
+    AG --> PW
+    EV --> DOC
+```
+
+主闭环保持原有交互：上传阶段只做 OCR 入队；点击「让 Agent 处理」后完成字段理解、匹配、风险与政策评估；只有无阻断项、风险分未越阈值且满足报销模式条件的票据才会进入提交确认。DeepSeek 不可用或未配置 Key 时，系统走确定性规则计划并保留同样的风控与审计。
+
+## 快速开始
+
+### 环境要求
+
+- Python **3.11 或 3.12**（已验证 Python 3.12.13；当前 `rapidocr_onnxruntime 1.4.4` 在 Python 3.13 上无可用发行版，见 [docs/phase0-baseline.md](docs/phase0-baseline.md)）
+- Node.js 20+ 与 npm（仅前端开发/重建需要；仓库已包含预构建 SPA）
+- 无需 API Key 即可运行规则兜底和离线评测
+
+```bash
+python3.12 -m venv .venv
+source .venv/bin/activate
 python -m pip install -r requirements.txt
 python -m playwright install chromium
+cp .env.example .env.local   # 可选：填入 LLM_API_KEY 等，禁止提交 .env.local
 python -m uvicorn app.main:app --host 127.0.0.1 --port 8000
 ```
 
-打开 `http://127.0.0.1:8000`。FastAPI 会直接服务已构建好的 React SPA：`/` 是聚焦上传 OCR、票据队列和核心指标的智能费控控制台，运营分析通过“查看更多数据”展开；`/documents/{id}` 是对标 Cursor / Claude Code 的“费控 Agent 工作台”——左栏是点击按钮后自主运行的实时轨迹（第一人称叙述 + 相位轨 + 工具调用卡片 + 内联审批 / 人工复核），右栏是被处理的票据“制品”（原件快照 / OCR 原文 / 字段 / 置信度 / 匹配 / 政策随 Agent 动作实时高亮更新）。新票据会先展示原件大图/PDF、OCR 原文和“等待 Agent 理解字段”占位，点击“让 Agent 处理”后才回填结构化字段；`/expense/new` 仍保留为 Playwright 自动填写的真实网页表单。
+打开 `http://127.0.0.1:8000`。FastAPI 直接服务 `app/static/spa` 中已构建的 React SPA：`/` 处理台、`/policies` 政策中心、`/documents/{id}` 复核/工作台，`/expense/new` 仍是 Playwright 填写并提交的报销表单。
 
-### 前端开发模式
-
-```powershell
-cd frontend
-npm install
-npm run dev
-```
-
-前端开发服务器会代理 `/api` 和 `/expense` 到 `http://127.0.0.1:8000`，因此后端仍需单独启动。修改前端后发布到后端静态目录：
-
-```powershell
-cd frontend
-npm run build
-```
-
-## DeepSeek-V4-Pro Agent 配置
+Windows PowerShell 设置环境变量示例：
 
 ```powershell
 $env:LLM_API_KEY=""
@@ -59,156 +106,184 @@ $env:LLM_BASE_URL="https://api.deepseek.com"
 $env:LLM_MODEL="deepseek-v4-pro"
 $env:LLM_THINKING="enabled"
 $env:LLM_REASONING_EFFORT="max"
-$env:LLM_MAX_TOKENS="4000"
-```
-
-把 `LLM_API_KEY` 填成自己的 DeepSeek Key 后再启动服务。真实 Key 只放在本机环境变量或 `.env.local`，不要写入 Markdown 文档；系统启动时会读取 `.env.local`。有 Key 时，DeepSeek 会返回结构化字段和 `field_confidence`；后端会进一步融合 OCR、格式和金额一致性证据。无 Key 或鉴权失败时系统进入规则兜底模式，仍可完成上传、审核、匹配、政策校验和网页填表留痕。详细说明见 `docs/DeepSeek_API配置说明.md`。
-
-## 实验数据
-
-推荐使用 `samples/realistic/` 下的实验数据包。它包含企业电子账单凭证、出行收据、餐饮小票、住宿结算单、企业卡交易流水、收件箱采集记录和预期结果表。图片 OCR 需要 `rapidocr_onnxruntime`。
-
-推荐申优演示路径：
-
-1. 打开首页，先点击“演示数据”。如果刚演示过同一批票据，先点“重置演示数据”，避免重复票据影响主线。
-2. 生成交易池并执行收件箱采集，票据会先完成 OCR，并以“待 Agent 理解字段”状态进入队列。
-3. 打开一张票据进入 Agent 工作台；进入页面不会自动调用 Agent，方便先向老师展示原件和 OCR 原文。
-4. 点一次“让 Agent 处理这张票据”，它基于上传阶段 OCR 完成字段理解，再自主走完各相位：匹配交易 → 政策校验 → 准备提交 → 提交前人工确认。
-5. 在左栏观察第一人称叙述与相位轨自动滚动，右栏制品（字段 / 匹配卡 / 政策卡）会在工具开始时显示“Agent 正在更新此处”，完成后闪烁刷新。
-6. 如需追问，在左栏底部输入“请重点核对金额”等指令；新一轮会追加到同一条对话中，旧轮次不会被清空，后端审计会记录该用户指令。
-7. 在右栏票据快照里展示原始票据图片/PDF 预览、AI/规则来源徽章、整体置信度环；点击原始票据可放大核对证据。
-8. 匹配失败、政策拦截、疑似重复或低置信度缺字段时 Agent 会标红停下，左栏出现分型“需要人工复核”卡片，可直接定位字段、确认非重复、重新校验、转交审批、说明例外原因或放弃本张。
-9. 推进到提交时弹出审批窗口（Agent 意图 + 字段快照 + 行动计划 + 风险等级），可“批准提交”或“驳回并说明”。
-10. 批准后查看“执行留痕”里的 Playwright 截图、执行日志和审计时间线；截图可放大作为验收证据。
-
-如果页面出现错误提示，默认只展示中文友好文案；错误 Toast 可展开“技术详情”，但不会把原始 JSON 响应或密钥片段直接堆到页面上。
-
-## 新增 API
-
-- `GET /api/documents`
-- `GET /api/documents/{id}/original`
-- `POST /api/intake/inbox`
-- `POST /api/intake/demo-inbox`
-- `POST /api/demo/reset`
-- `POST /api/documents/batch`
-- `GET /api/transactions`
-- `POST /api/transactions/seed`
-- `POST /api/documents/{id}/match`
-- `POST /api/documents/{id}/policy-check`
-- `POST /api/documents/{id}/confirm-not-duplicate`
-- `POST /api/documents/{id}/escalate-policy`
-- `POST /api/documents/{id}/policy-exception`
-- `POST /api/documents/{id}/abandon-review`
-- `POST /api/documents/{id}/agent-run`（可选 JSON：`{"message":"本轮给 Agent 的补充指令"}`）
-- `POST /api/documents/{id}/agent-run-stream`（SSE 流式版本，同样支持可选 `message`）
-- `POST /api/documents/{id}/agent-confirm`
-- `POST /api/documents/{id}/agent-reject`（人工驳回 Agent 的提交请求：留痕原因 + 状态回退，不触发提交）
-- `GET /api/documents/{id}/agent-runs`
-- `GET /api/documents/{id}/automation-runs`
-- `GET /api/documents/{id}/action-plan`
-- `GET /api/agent/config`
-- `GET /api/dashboard`
-- `GET /api/documents/{id}/audit`
-
-## 测试
-
-```powershell
-python -m pytest tests -q
-
-cd frontend
-npm test -- --run
-npm run build
-```
-
----
-
-## English
-
-ExpenseFlow Agent is an agentic receipt intelligence and expense automation system. It performs OCR during intake, then lets a guarded AI agent interpret fields, match corporate-card transactions, evaluate expense policies, request human review when uncertainty is material, and submit an approved expense form through Playwright with an auditable execution trail.
-
-### Why it is agentic
-
-- **Observe:** reads OCR text, structured fields, confidence evidence, transaction candidates, policy results, and audit history.
-- **Plan:** DeepSeek selects the next action according to the current expense state instead of following a fixed button sequence.
-- **Act through tools:** the backend exposes a strict allowlist for extraction, matching, policy checks, review requests, submission preparation, and browser execution.
-- **Respect boundaries:** irreversible browser submission requires explicit human confirmation; blocked policies and low-confidence critical fields stop autonomous progress.
-- **Remain auditable:** plans, tool calls, decisions, confirmations, screenshots, and submission outcomes are recorded without persisting private chain-of-thought content.
-
-### Main capabilities
-
-- Image and PDF receipt intake with OCR-first processing
-- DeepSeek-powered structured field interpretation with deterministic fallback rules
-- Field-level confidence derived from model output, OCR evidence, format validation, and amount consistency
-- Corporate-card transaction matching by merchant, date, amount, and category
-- Policy checks for duplicates, limits, missing transactions, required fields, and confidence thresholds
-- Dual expense modes: corporate-card reconciliation and employee out-of-pocket reimbursement
-- Human review and policy-exception workflows
-- Playwright browser submission with screenshots and execution logs
-- FastAPI APIs, SQLite persistence, and a React single-page workspace
-
-### Architecture
-
-```text
-Receipt / PDF / Inbox sample
-          |
-          v
-   OCR and intake queue
-          |
-          v
- DeepSeek Agent planner <----> Guarded backend tools
-          |                         |
-          |              extraction / matching / policy
-          v                         |
-    Human confirmation <------------+
-          |
-          v
- Playwright expense submission
-          |
-          v
- Audit events, logs, and screenshots
-```
-
-### Quick start
-
-Requirements: Python 3.11+, Node.js 18+ for frontend development, and a Chromium runtime for browser automation.
-
-```powershell
-python -m pip install -r requirements.txt
-python -m playwright install chromium
 python -m uvicorn app.main:app --host 127.0.0.1 --port 8000
 ```
 
-Open `http://127.0.0.1:8000`. The backend serves the prebuilt React application. A DeepSeek key is optional: without one, the deterministic fallback path remains available.
+> 旧版 7 张演示票据的日期集中在 2026 年 6–7 月。按默认 60 天提交时限，在 2026 年底重放时会触发逾期提醒；如需原样回放基线演示，可在启动前设置 `APP_TODAY=2026-07-10`（仅影响业务日期判断，不影响系统时间）。日常使用请留空，按真实日期评估。
 
-### LLM configuration
+### 使用演示数据
 
-Copy `.env.example` to `.env.local` and fill the key locally:
+- 处理台「演示数据」：生成交易池、导入收件箱、重置演示数据。
+- 复现截图中的 30 条合成数据（仅本地 `data/`，脚本不提交任何真实票据）：
+
+```bash
+python scripts/prepare_showcase.py
+APP_DATABASE_PATH=data/showcase.db APP_UPLOAD_DIR=data/showcase_uploads \
+APP_SCREENSHOT_DIR=data/showcase_screenshots APP_TODAY=2026-12-20 RUN_AUTOMATION=0 \
+python -m uvicorn app.main:app --host 127.0.0.1 --port 8000
+```
+
+## 政策与配置
+
+- 默认政策：[policies/default_policy.yaml](policies/default_policy.yaml)
+- 公司抬头与查重配置：[config/company_profile.yaml](config/company_profile.yaml)，也可用 `COMPANY_PROFILE_PATH` 指向自定义 YAML。默认档案含两个演示主体（当前公司与历史演示抬头），生产部署请只保留真实主体。
+- `app/policy.py` 的 `evaluate_policy(...)` 保留原函数签名作为兼容适配层，内部已委托到规则引擎与 YAML 默认政策；旧调用方和原有测试无需修改。
+
+默认规则示例：
+
+| rule_key | 类型 | 作用域/条件 | 效果 | 条款 |
+| --- | --- | --- | --- | --- |
+| `duplicate_expense` | `duplicate_policy` | 命中重复/指纹/文件 SHA | block | 第 7.1 条 |
+| `single_amount_limit` | `amount_limit` | 单笔 `> 2000` | block | 第 3.2 条 |
+| `lodging_first_tier_p5_p6` | `amount_limit` | `差旅住宿`、`city_tier=1`、`P5/P6`、`600 元/晚` | block | 第 4.1 条 |
+| `meal_category_threshold` | `category_threshold` | `餐饮 > 300` | warn | 第 5.3 条 |
+| `total_approval_over_5000` | `require_approval_over` | 报销总额 `> 5000` | require_approval | 第 3.5 条 |
+| `submission_window_60_days` | `submission_window_days` | 费用发生后 `> 60 天` | warn | 第 6.1 条 |
+| `allowed_expense_categories` | `allowed_categories` | 不在允许类别目录 | block | 第 2.1 条 |
+| `high_risk_threshold` | `risk_threshold` | 风险分 `>= 70` | block | 第 8.1 条 |
+
+### 政策 API
+
+| 方法 | 路径 | 说明 |
+| --- | --- | --- |
+| GET | `/api/policies` | 列出政策版本及规则 |
+| POST | `/api/policies` | 新建草稿（不会自动激活） |
+| PUT | `/api/policies/{id}` | 修改草稿/生效版本元数据 |
+| POST | `/api/policies/{id}/rules` | 新增规则 |
+| PUT / DELETE | `/api/policies/{id}/rules/{rule_id}` | 编辑 / 删除规则 |
+| POST | `/api/policies/{id}/activate` | 激活版本，其他 active 版本自动归档 |
+| POST | `/api/policies/{id}/archive` | 归档非生效版本 |
+| POST | `/api/policies/simulate` | 传入 `fields` + `context`，返回命中规则与条款，不落库、不写审计 |
+
+试算请求示例：
+
+```bash
+curl -s http://127.0.0.1:8000/api/policies/simulate \
+  -H 'Content-Type: application/json' \
+  -d '{
+    "fields": {"document_type":"发票","seller_name":"杭城悦庭酒店管理有限公司","issue_date":"2026-12-09","total_amount":900,"category":"差旅住宿"},
+    "context": {"evaluation_date":"2026-12-20","grade":"P6","city_tier":1,"nights":1}
+  }'
+```
+
+返回中的 `matched_rules` 会包含 `lodging_first_tier_p5_p6`、`effect: "block"`、`detail` 和 `clause_ref: "第 4.1 条 一线城市住宿标准 600 元/晚"`。
+
+## 风控检查项与评分
+
+| 检查 key | 触发条件 | 权重/分 | 默认行为 |
+| --- | --- | ---: | --- |
+| `legal_issue_date` | 开票日期晚于评估日期 | 60 | 拦截 |
+| `legal_amount` | 金额缺失或 ≤ 0 | 65 | 拦截 |
+| `legal_currency` | 币种不在公司档案允许范围 | 45 | 拦截 |
+| `duplicate_invoice_number` | 规范化发票号与任一历史单据相同（跨员工） | 85 | 拦截 |
+| `duplicate_file_sha256` | 文件 SHA-256 相同 | 80 | 拦截 |
+| `duplicate_fingerprint` | 销售方规范化后一致、日期 ±1 天、金额相同 | 75 | 拦截 |
+| `split_invoice_suspected` | 同销售方/同购买方 3 天内、去重后单据数 ≥ 2 且合计超过类别上限 | 65 | 拦截 |
+| `buyer_mismatch` | 购买方名称/税号不在公司档案 | 45（block）/ 20（warn） | 由 `company_profile.yaml` 配置 |
+| `human_edit_amount_raised` | 相对 AI 抽取快照调高总金额 | 75 | 高风险，叠加政策 `risk_threshold` 拦截 |
+| `human_edit_identity_modified` | 人工修改发票号/日期/销售方等身份字段 | 70 | 高风险，叠加 `risk_threshold` 拦截 |
+| `low_confidence_or_missing_fields` | 关键字段低置信、缺失或发票缺明细 | 最高 30 | 转人工复核 |
+
+风险分为各触发项分数之和并截断到 100。默认政策要求 ≥70 分必须人工复核；可在政策中心修改 `high_risk_threshold` 的条件或效果。每个检查项的 `evidence` 包含命中的字段、当前值、对比值/期望值、规则键及（若适用）历史原件 id。
+
+## 评测台
+
+```bash
+python -m eval.run --mode rule                    # 离线运行 ReimburseGuard 规则链 → eval/report.*
+python -m eval.run --mode rule --engine baseline  # 同一数据集运行基线逻辑 → eval/baseline_report.*
+python -m eval.run --mode llm                     # 需配置 LLM_API_KEY；本次未运行
+python -m eval.generate_cases                     # 重新生成 30 条合成用例与票据
+python scripts/render_eval_report.py              # 将 JSON 报告渲染为 docs/eval_report.html
+```
+
+- 用例目录：[eval/cases](eval/cases)，每张票据为程序生成的 PNG，上下文只含合成历史单据与交易。
+- 产出：[eval/report.json](eval/report.json)、[eval/report.md](eval/report.md)、[eval/baseline_report.json](eval/baseline_report.json)、[eval/baseline_report.md](eval/baseline_report.md)。
+- 指标定义：
+  - **端到端一次通过率**：预期决策一致 + 目标字段全部抽取正确 + 人工改值留痕符合预期。
+  - **违规拦截召回率**：预期 `blocked` 的用例实际进入 `blocked` 的比例。
+  - **风险转人工召回率**：预期 `blocked` 或 `review` 的用例没有被直接放行的比例。
+  - **误报率**：预期 `pass` 的合规用例被拦截或转人工的比例。
+  - **平均人工介入次数**：放行/复核各计 1 次确认，拦截记 0 次提交。
+  - **字段抽取准确率**：逐字段微平均；人工改值/篡改用例以 AI 抽取快照为基准。
+  - **Token 成本**：rule 模式固定为 0；llm 模式按 token 用量与环境变量 `EVAL_PRICE_INPUT_PER_M`、`EVAL_PRICE_OUTPUT_PER_M` 折算（未配置价格时为 0）。
+
+### 基线 vs 改进后（真实运行数据）
+
+以下数字直接来自本次 `eval/report.json` 与 `eval/baseline_report.json`，均为 `rule` 模式、同一 30 条合成用例、同一 OCR 与字段抽取器，仅替换决策路径：
+
+| 指标 | 基线（硬编码政策/简单查重） | ReimburseGuard | 变化 |
+| --- | ---: | ---: | --- |
+| 端到端一次通过率 | 63.3% (19/30) | **100.0% (30/30)** | +36.7pp |
+| 字段抽取准确率 | 100.0% (390/390) | 100.0% (390/390) | 持平 |
+| 违规拦截召回率 | 41.2% (7/17) | **100.0% (17/17)** | +58.8pp |
+| 风险转人工召回率 | 50.0% (10/20) | **100.0% (20/20)** | +50.0pp |
+| 误报率 | 0.0% (0/10) | 0.0% (0/10) | 持平 |
+| 平均人工介入次数 | 0.77 次/用例 | **0.43 次/用例** | 减少误放行后的确认 |
+| 平均耗时 | 776.5 ms/用例 | 832.6 ms/用例 | 风控检查增加约 56 ms |
+| Token 用量 / 成本 | 0 / ¥0.000000 | 0 / ¥0.000000 | rule 离线 |
+
+> **LLM 模式：未运行。** 本次环境未配置 `LLM_API_KEY`，因此没有 llm 模式的指标，也没有编造 token 成本。配置 Key 后可运行 `python -m eval.run --mode llm` 生成真实 llm 报告。上述 100% 是 30 条合成用例、规则模式下的结果，不代表生产环境或所有真实票据的准确率。
+
+基线的 15 个失败用例主要集中在：未规范化/指纹重复、拆票、一线城市住宿分级、总额审批、低置信度与缺件，以及人工改值篡改；具体逐条原因见报告明细表。
+
+## 测试
+
+```bash
+python -m pytest tests -q
+cd frontend && npm install && npm test -- --run && npm run build
+```
+
+本次交付时实测：
+
+- 后端：**113 passed**（包含原有 84 项测试与新增政策引擎、风控、评测台、看板统计测试；`tests/conftest.py` 为旧版 2026-07 固定样例冻结 `APP_TODAY=2026-07-10`，新测试使用显式 `evaluation_date`）
+- 前端：**68 passed**（21 个测试文件，含政策中心、风控面板、原有工作台与看板测试）
+- 前端生产构建：`tsc -b && vite build` 成功，产物已更新至 `app/static/spa`
+- 离线评测：`rule` 与 `baseline` 两种引擎均跑完 30 条用例并生成报告
+
+## 目录结构
 
 ```text
-LLM_API_KEY=""
-LLM_BASE_URL="https://api.deepseek.com"
-LLM_MODEL="deepseek-v4-pro"
-LLM_THINKING="enabled"
-LLM_REASONING_EFFORT="max"
+app/
+  policy_engine.py      # 政策库、YAML 装载、规则求值与 PolicyStore
+  policy_service.py     # 风险 + 政策 + 旧兼容检查的组合服务
+  risk.py               # 查重、指纹、拆票、抬头、合法性、改值 diff、风险分
+  policy.py             # evaluate_policy 兼容适配层与例外处理
+  agent.py              # ReAct 循环、工具白名单、提交前人工确认
+  main.py               # FastAPI 路由、上传/审核/政策/评测用上下文 API
+  storage.py            # SQLite 幂等迁移与文档/交易/审计存储
+  dashboard.py          # 看板统计（含风险分布与拦截统计）
+  static/spa/           # 预构建 React SPA
+config/company_profile.yaml
+policies/default_policy.yaml
+frontend/src/
+  pages/PolicyCenter.tsx
+  components/RiskPanel.tsx
+  pages/Dashboard.tsx, Review.tsx
+eval/
+  cases/                # 30 条合成用例 + receipts/*.png
+  generate_cases.py
+  baseline_engine.py
+  run.py
+  report.md/json, baseline_report.md/json
+docs/
+  demo.md               # 3 分钟演示脚本
+  eval_report.html      # 可视化评测报告
+  phase0-baseline.md    # 基线环境与指标记录
+  assets/screenshots/   # README 使用的真实运行截图
+scripts/
+  prepare_showcase.py, capture_screenshots.py, render_eval_report.py
+tests/
 ```
 
-Never commit `.env.local` or real financial documents. The included receipts and transaction records are synthetic fixtures.
+## 已知限制与后续扩展
 
-### Development and tests
+- 单用户工作台，不含登录、RBAC、多租户、真实 ERP/财务系统对接、多币种换算和真实支付；当前仅接受公司档案配置的币种（默认 CNY）。
+- 评测集是 30 条合成用例，覆盖必做场景但规模有限；后续可扩展到数千条真实脱敏样本、对抗样本与跨制度回归集。
+- `llm` 模式已接通字段抽取与 Agent 用量统计，但本次未配置 Key 未跑；后续可在 CI 之外定时跑 llm 对照，观察模型抽取与规则兜底的差异。
+- 拆票识别是确定性的 3 天窗口 + 同销售方/同购买方 + 类别上限启发式；生产可按商户/员工/项目维度配置窗口与上限。
+- 政策文档（md/pdf）→ LLM 生成 YAML 草稿的加分项尚未实现；当前通过政策中心表单与 `POST /api/policies` 配置规则，新建始终为草稿，需人工激活。
+- PDF 表格明细抽取基于文本行启发式；复杂排版/扫描 PDF 建议配合 OCR 或人工复核。
 
-```powershell
-python -m pytest tests -q
+## 许可
 
-cd frontend
-npm install
-npm test -- --run
-npm run build
-```
-
-### Project status and scope
-
-This repository is a reference implementation for controlled expense-agent workflows. It does not connect to a real bank, corporate email account, ERP, payment system, or production reimbursement platform. Integrations and policies must be reviewed and hardened before production use.
-
-## License
-
-Released under the [MIT License](LICENSE).
+本项目沿用基线仓库根目录的 [LICENSE](LICENSE)（MIT License，Copyright (c) 2026 ColdMountWillow），许可文本与原版权声明保持不变。使用、修改或分发时请保留该版权与许可声明。

@@ -436,7 +436,17 @@ def evaluate_risk(
         for item in bucket
         if item.get("document_id")
     }
-    if seller_key and buyer_key and issue_date and amount is not None and not ignore_duplicates:
+    seen_invoices: set[str] = set()
+    seen_shas: set[str] = set()
+    seen_fingerprints: list[tuple[date, float]] = []
+    if (
+        seller_key
+        and buyer_key
+        and issue_date
+        and amount is not None
+        and amount <= category_cap + 1e-9
+        and not ignore_duplicates
+    ):
         for doc in docs:
             other_id = str(doc.get("id") or "")
             if other_id in duplicate_ids:
@@ -453,6 +463,22 @@ def evaluate_risk(
             if category_key and other_category and other_category != category_key:
                 continue
             other_amount = parse_number(other_fields.get("total_amount")) or 0.0
+            if other_amount <= 0 or other_amount > category_cap + 1e-9:
+                continue
+            other_invoice = normalize_invoice_number(other_fields.get("invoice_number"))
+            other_sha = str(doc.get("file_sha256") or "").strip().lower()
+            if (other_invoice and other_invoice in seen_invoices) or (other_sha and other_sha in seen_shas):
+                continue
+            if any(
+                abs((other_date - seen_date).days) <= 1 and abs(other_amount - seen_amount) <= 0.009
+                for seen_date, seen_amount in seen_fingerprints
+            ):
+                continue
+            if other_invoice:
+                seen_invoices.add(other_invoice)
+            if other_sha:
+                seen_shas.add(other_sha)
+            seen_fingerprints.append((other_date, other_amount))
             split_docs.append(doc)
             split_total += float(other_amount)
             split_evidence.append(

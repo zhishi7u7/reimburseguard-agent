@@ -1,8 +1,8 @@
-# ExpenseFlow Agent Open Source Release Design
+# ReimburseGuard Open Source Release Design
 
 ## Goal
 
-Publish the project as the public GitHub repository `ColdMountWillow/expenseflow-agent` with a bilingual project introduction and no local credentials or personal coursework data.
+Publish the project as the public GitHub repository `ColdMountWillow/reimburseguard` with a bilingual project introduction and no local credentials or personal coursework data.
 
 ## Public Scope
 

@@ -86,6 +86,7 @@ h3 { font-size: 15px; }
   gap: 8px;
   font-weight: 800;
   cursor: pointer;
+  white-space: nowrap;
   box-shadow: var(--shadow-line);
   transition: transform var(--speed), background var(--speed), border-color var(--speed), box-shadow var(--speed);
 }

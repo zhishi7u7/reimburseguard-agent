@@ -3,7 +3,7 @@
   "engine": "reimburseguard",
   "mode": "rule",
   "status": "completed",
-  "generated_at": "2026-12-23T22:54:30",
+  "generated_at": "2026-12-23T23:03:11",
   "environment": {
     "python": "3.12.13",
     "platform": "macOS-15.6.1-arm64-arm-64bit",
@@ -40,7 +40,7 @@
     "false_positives": 0,
     "false_positive_rate": 0.0,
     "avg_human_interventions": 0.43,
-    "avg_latency_ms": 841.8,
+    "avg_latency_ms": 832.6,
     "prompt_tokens": 0,
     "completion_tokens": 0,
     "total_tokens": 0,
@@ -109,7 +109,7 @@
       "field_mismatches": [],
       "e2e_success": true,
       "human_interventions": 0,
-      "latency_ms": 938.4,
+      "latency_ms": 1033.5,
       "tokens": {
         "calls": 0,
         "prompt_tokens": 0,
@@ -147,7 +147,7 @@
       "field_mismatches": [],
       "e2e_success": true,
       "human_interventions": 0,
-      "latency_ms": 829.6,
+      "latency_ms": 835.5,
       "tokens": {
         "calls": 0,
         "prompt_tokens": 0,
@@ -185,7 +185,7 @@
       "field_mismatches": [],
       "e2e_success": true,
       "human_interventions": 0,
-      "latency_ms": 804.3,
+      "latency_ms": 792.9,
       "tokens": {
         "calls": 0,
         "prompt_tokens": 0,
@@ -223,7 +223,7 @@
       "field_mismatches": [],
       "e2e_success": true,
       "human_interventions": 0,
-      "latency_ms": 883.5,
+      "latency_ms": 813.6,
       "tokens": {
         "calls": 0,
         "prompt_tokens": 0,
@@ -261,7 +261,7 @@
       "field_mismatches": [],
       "e2e_success": true,
       "human_interventions": 0,
-      "latency_ms": 800.3,
+      "latency_ms": 823.4,
       "tokens": {
         "calls": 0,
         "prompt_tokens": 0,
@@ -293,7 +293,7 @@
       "field_mismatches": [],
       "e2e_success": true,
       "human_interventions": 1,
-      "latency_ms": 846.0,
+      "latency_ms": 857.2,
       "tokens": {
         "calls": 0,
         "prompt_tokens": 0,
@@ -325,7 +325,7 @@
       "field_mismatches": [],
       "e2e_success": true,
       "human_interventions": 1,
-      "latency_ms": 840.4,
+      "latency_ms": 856.3,
       "tokens": {
         "calls": 0,
         "prompt_tokens": 0,
@@ -361,7 +361,7 @@
       "field_mismatches": [],
       "e2e_success": true,
       "human_interventions": 0,
-      "latency_ms": 778.3,
+      "latency_ms": 760.9,
       "tokens": {
         "calls": 0,
         "prompt_tokens": 0,
@@ -400,7 +400,7 @@
       "field_mismatches": [],
       "e2e_success": true,
       "human_interventions": 0,
-      "latency_ms": 715.3,
+      "latency_ms": 701.9,
       "tokens": {
         "calls": 0,
         "prompt_tokens": 0,
@@ -436,7 +436,7 @@
       "field_mismatches": [],
       "e2e_success": true,
       "human_interventions": 1,
-      "latency_ms": 787.1,
+      "latency_ms": 768.0,
       "tokens": {
         "calls": 0,
         "prompt_tokens": 0,
@@ -472,7 +472,7 @@
       "field_mismatches": [],
       "e2e_success": true,
       "human_interventions": 1,
-      "latency_ms": 771.5,
+      "latency_ms": 757.8,
       "tokens": {
         "calls": 0,
         "prompt_tokens": 0,
@@ -504,7 +504,7 @@
       "field_mismatches": [],
       "e2e_success": true,
       "human_interventions": 1,
-      "latency_ms": 908.1,
+      "latency_ms": 952.2,
       "tokens": {
         "calls": 0,
         "prompt_tokens": 0,
@@ -536,7 +536,7 @@
       "field_mismatches": [],
       "e2e_success": true,
       "human_interventions": 1,
-      "latency_ms": 870.6,
+      "latency_ms": 886.4,
       "tokens": {
         "calls": 0,
         "prompt_tokens": 0,
@@ -568,7 +568,7 @@
       "field_mismatches": [],
       "e2e_success": true,
       "human_interventions": 1,
-      "latency_ms": 852.4,
+      "latency_ms": 857.4,
       "tokens": {
         "calls": 0,
         "prompt_tokens": 0,
@@ -600,7 +600,7 @@
       "field_mismatches": [],
       "e2e_success": true,
       "human_interventions": 1,
-      "latency_ms": 863.4,
+      "latency_ms": 870.6,
       "tokens": {
         "calls": 0,
         "prompt_tokens": 0,
@@ -632,7 +632,7 @@
       "field_mismatches": [],
       "e2e_success": true,
       "human_interventions": 1,
-      "latency_ms": 848.0,
+      "latency_ms": 818.1,
       "tokens": {
         "calls": 0,
         "prompt_tokens": 0,
@@ -664,7 +664,7 @@
       "field_mismatches": [],
       "e2e_success": true,
       "human_interventions": 1,
-      "latency_ms": 657.0,
+      "latency_ms": 657.5,
       "tokens": {
         "calls": 0,
         "prompt_tokens": 0,
@@ -696,7 +696,7 @@
       "field_mismatches": [],
       "e2e_success": true,
       "human_interventions": 1,
-      "latency_ms": 884.1,
+      "latency_ms": 836.8,
       "tokens": {
         "calls": 0,
         "prompt_tokens": 0,
@@ -728,7 +728,7 @@
       "field_mismatches": [],
       "e2e_success": true,
       "human_interventions": 1,
-      "latency_ms": 884.3,
+      "latency_ms": 884.8,
       "tokens": {
         "calls": 0,
         "prompt_tokens": 0,
@@ -764,7 +764,7 @@
       "field_mismatches": [],
       "e2e_success": true,
       "human_interventions": 0,
-      "latency_ms": 879.2,
+      "latency_ms": 840.3,
       "tokens": {
         "calls": 0,
         "prompt_tokens": 0,
@@ -800,7 +800,7 @@
       "field_mismatches": [],
       "e2e_success": true,
       "human_interventions": 0,
-      "latency_ms": 900.9,
+      "latency_ms": 866.3,
       "tokens": {
         "calls": 0,
         "prompt_tokens": 0,
@@ -836,7 +836,7 @@
       "field_mismatches": [],
       "e2e_success": true,
       "human_interventions": 0,
-      "latency_ms": 918.9,
+      "latency_ms": 872.9,
       "tokens": {
         "calls": 0,
         "prompt_tokens": 0,
@@ -872,7 +872,7 @@
       "field_mismatches": [],
       "e2e_success": true,
       "human_interventions": 1,
-      "latency_ms": 878.3,
+      "latency_ms": 862.0,
       "tokens": {
         "calls": 0,
         "prompt_tokens": 0,
@@ -908,7 +908,7 @@
       "field_mismatches": [],
       "e2e_success": true,
       "human_interventions": 0,
-      "latency_ms": 860.4,
+      "latency_ms": 845.1,
       "tokens": {
         "calls": 0,
         "prompt_tokens": 0,
@@ -944,7 +944,7 @@
       "field_mismatches": [],
       "e2e_success": true,
       "human_interventions": 0,
-      "latency_ms": 844.4,
+      "latency_ms": 837.2,
       "tokens": {
         "calls": 0,
         "prompt_tokens": 0,
@@ -980,7 +980,7 @@
       "field_mismatches": [],
       "e2e_success": true,
       "human_interventions": 0,
-      "latency_ms": 884.3,
+      "latency_ms": 871.2,
       "tokens": {
         "calls": 0,
         "prompt_tokens": 0,
@@ -1016,7 +1016,7 @@
       "field_mismatches": [],
       "e2e_success": true,
       "human_interventions": 0,
-      "latency_ms": 862.1,
+      "latency_ms": 852.7,
       "tokens": {
         "calls": 0,
         "prompt_tokens": 0,
@@ -1080,7 +1080,7 @@
       "field_mismatches": [],
       "e2e_success": true,
       "human_interventions": 0,
-      "latency_ms": 901.9,
+      "latency_ms": 857.5,
       "tokens": {
         "calls": 0,
         "prompt_tokens": 0,
@@ -1134,7 +1134,7 @@
       "field_mismatches": [],
       "e2e_success": true,
       "human_interventions": 0,
-      "latency_ms": 684.2,
+      "latency_ms": 663.2,
       "tokens": {
         "calls": 0,
         "prompt_tokens": 0,
@@ -1188,7 +1188,7 @@
       "field_mismatches": [],
       "e2e_success": true,
       "human_interventions": 0,
-      "latency_ms": 875.6,
+      "latency_ms": 845.8,
       "tokens": {
         "calls": 0,
         "prompt_tokens": 0,

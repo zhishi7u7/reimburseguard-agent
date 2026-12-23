@@ -134,6 +134,32 @@ def test_split_invoice_detected_for_same_seller_buyer_window_and_category_cap():
     assert _check(risk_other, "split_invoice_suspected")["status"] == "passed"
 
 
+def test_split_check_ignores_duplicate_copies_and_already_over_cap_single_document():
+    current = _fields(
+        seller_name="上海智造科技有限公司",
+        invoice_number="OFFICE-CURRENT",
+        issue_date="2026-12-10",
+        subtotal_amount=500.0,
+        tax_amount=0.0,
+        total_amount=500.0,
+        category="办公/云服务",
+    )
+    copies = [
+        {
+            "id": f"copy-{index}",
+            "fields": {**current, "invoice_number": "OFFICE-OLD", "issue_date": "2026-12-09", "subtotal_amount": 400.0, "total_amount": 400.0},
+        }
+        for index in range(3)
+    ]
+    deduped = evaluate_risk(current, copies, document_id="office-current", evaluation_date="2026-12-20", policy=load_default_policy())
+    assert _check(deduped, "split_invoice_suspected")["status"] == "passed"
+
+    over_cap_current = {**current, "total_amount": 1809.0, "subtotal_amount": 1809.0}
+    large_existing = [{"id": "large-old", "fields": {**current, "invoice_number": "OFFICE-OLD-2", "total_amount": 1180.0, "subtotal_amount": 1180.0}}]
+    over_cap = evaluate_risk(over_cap_current, large_existing, document_id="large-current", evaluation_date="2026-12-20", policy=load_default_policy())
+    assert _check(over_cap, "split_invoice_suspected")["status"] == "passed"
+
+
 def test_buyer_header_mismatch_blocks_or_warns_by_profile_and_flows_to_policy():
     fields = _fields(buyer_name="无关贸易有限公司", buyer_tax_id="91330000WRONG0001")
     risk = evaluate_risk(fields, [], evaluation_date="2026-07-10")
@@ -320,3 +346,41 @@ def test_dashboard_reports_risk_distribution_and_interception_statistics():
     assert {"key": "split_invoice_suspected", "title": "拆票识别", "count": 1} in dashboard["risk_triggered_checks"]
     assert {"key": "human_edit_amount_raised", "title": "人工改值：金额调高", "count": 1} in dashboard["risk_triggered_checks"]
     assert dashboard["policy_clause_hits"][0]["count"] == 1
+
+
+def test_api_header_mismatch_blocks_document_and_exposes_evidence(tmp_path):
+    app = create_app(
+        database_path=tmp_path / "app.db",
+        upload_dir=tmp_path / "uploads",
+        screenshot_dir=tmp_path / "screenshots",
+        run_automation=False,
+        llm_api_key="",
+    )
+    client = TestClient(app)
+    text = """增值税电子普通发票
+发票号码: HEADER-001
+开票日期: 2026年07月01日
+销售方名称: 上海智造科技有限公司
+购买方名称: 无关贸易有限公司
+纳税人识别号: 91330000WRONG0001
+金额 ￥100.00
+税额 ￥9.00
+价税合计 ￥109.00
+项目名称: 云服务费
+"""
+    created = client.post(
+        "/api/documents",
+        files={"file": ("header.txt", text.encode(), "text/plain")},
+        data={"employee_id": "E900", "employee_grade": "P6", "city_tier": "1", "evaluation_date": "2026-07-10"},
+    ).json()
+    result = client.post(f"/api/documents/{created['id']}/policy-check").json()
+    assert result["status"] == "blocked"
+    assert "购买方名称或税号与公司档案不一致" in result["blockers"]
+    check = next(item for item in result["risk_result"]["checks"] if item["key"] == "buyer_mismatch")
+    assert check["status"] == "triggered"
+    assert check["blocking"] is True
+    assert check["evidence"][0]["rule_key"] == "buyer_mismatch"
+    assert "无关贸易有限公司" in str(check["evidence"][0]["value"])
+    stored = client.get(f"/api/documents/{created['id']}").json()
+    assert stored["risk_score"] >= 45
+    assert any(item["key"] == "buyer_mismatch" for item in stored["risk_result"]["triggered_checks"])

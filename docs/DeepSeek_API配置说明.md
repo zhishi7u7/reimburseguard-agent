@@ -1,6 +1,6 @@
-# 智票 Agent DeepSeek API 配置说明
+# ReimburseGuard 智票风控 Agent DeepSeek API 配置说明
 
-本文用于把智票 Agent 的 LLM 抽取与 Agent 编排切换到 DeepSeek-V4-Pro。真实 API Key 不应写入 Markdown 文档或提交到代码仓库；请只放在本机环境变量、`.env.local` 或临时 PowerShell 会话中。
+本文用于把ReimburseGuard 智票风控 Agent 的 LLM 抽取与 Agent 编排切换到 DeepSeek-V4-Pro。真实 API Key 不应写入 Markdown 文档或提交到代码仓库；请只放在本机环境变量、`.env.local` 或临时 PowerShell 会话中。
 
 ---
 
