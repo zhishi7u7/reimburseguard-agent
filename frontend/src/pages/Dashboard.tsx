@@ -151,6 +151,8 @@ export function Dashboard() {
       sort
     );
   }, [documents.data, policy, query, sort]);
+  const riskDistribution = dashboard.data?.risk_distribution || {low: 0, medium: 0, high: 0};
+  const riskTotal = Math.max(1, riskDistribution.low + riskDistribution.medium + riskDistribution.high);
 
   return (
     <main className="workspace">
@@ -303,6 +305,10 @@ export function Dashboard() {
             </strong>
           </div>
           <div className="metric"><small>异常票据</small><strong>{(dashboard.data?.blocked_count || 0) + (dashboard.data?.needs_review_count || 0)}</strong></div>
+          <div className="metric risk-metric" title="风险分达到阈值或命中风险拦截项的票据数量">
+            <small>风险拦截</small>
+            <strong>{dashboard.data?.risk_intercepted_count ?? riskDistribution.high}</strong>
+          </div>
           <div className="metric"><small>节省时间</small><strong>{dashboard.data?.estimated_minutes_saved ?? 0} 分钟</strong></div>
         </section>
       )}
@@ -325,6 +331,41 @@ export function Dashboard() {
                   <div className="spend-row" key={category}><span>{category}</span><b>{amount.toFixed(2)}</b></div>
                 ))}
                 {!Object.keys(dashboard.data?.category_spend || {}).length && <EmptyState title="暂无分类数据" />}
+              </div>
+            </section>
+          </div>
+
+          <div className="grid-two">
+            <section className="panel risk-distribution-panel">
+              <div className="section-head">
+                <div>
+                  <h2>风险分布</h2>
+                  <p className="muted">按当前风险分档统计全部票据，阈值由生效政策配置。</p>
+                </div>
+                <span className="pill">{riskDistribution.high} 高风险</span>
+              </div>
+              <div className="risk-dist-bars">
+                {([
+                  ["high", "高风险 70–100", "var(--danger)"],
+                  ["medium", "中风险 40–69", "var(--warn)"],
+                  ["low", "低风险 0–39", "var(--accent)"]
+                ] as const).map(([key, label, color]) => (
+                  <div className="risk-dist-row" key={key}>
+                    <span>{label}</span>
+                    <div className="risk-dist-track"><i style={{width: `${Math.round((riskDistribution[key] / riskTotal) * 100)}%`, background: color}} /></div>
+                    <b>{riskDistribution[key]}</b>
+                  </div>
+                ))}
+              </div>
+            </section>
+            <section className="panel risk-stats-panel">
+              <h2>拦截统计</h2>
+              <p className="muted">命中风险检查项次数与政策条款命中排行。</p>
+              <div className="list">
+                {(dashboard.data?.risk_triggered_checks || []).slice(0, 6).map((item) => (
+                  <div className="spend-row" key={item.key}><span>{item.title} <code>{item.key}</code></span><b>{item.count}</b></div>
+                ))}
+                {!(dashboard.data?.risk_triggered_checks || []).length && <EmptyState title="暂无风险命中记录" />}
               </div>
             </section>
           </div>

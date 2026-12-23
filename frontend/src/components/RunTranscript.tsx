@@ -41,9 +41,9 @@ export function RunTranscript({
     <section className="panel agent-console" aria-label="Agent 运行轨迹">
       <div className="section-head">
         <div className="agent-title">
-          <AgentAvatar status={agentStatus} label={`智票 Agent ${running ? "正在处理" : "待命"}`} />
+          <AgentAvatar status={agentStatus} label={`智票风控 Agent ${running ? "正在处理" : "待命"}`} />
           <div>
-            <h2>智票 Agent 工作台</h2>
+            <h2>智票风控 Agent 工作台</h2>
             <p className="muted">{modelLine}</p>
           </div>
         </div>

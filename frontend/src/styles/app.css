@@ -1192,9 +1192,150 @@ textarea { min-height: 96px; resize: vertical; }
 }
 .run-state-chip.is-running { animation: agent-pulse 1500ms infinite; }
 
+/* ===== ReimburseGuard 品牌与风控面板 ===== */
+.brand-text { display: grid; line-height: 1.1; gap: 2px; }
+.brand-text strong { font-size: 16px; letter-spacing: -0.01em; }
+.brand-text small { font-size: 10px; color: var(--muted); font-weight: 700; letter-spacing: 0.06em; }
+.nav a { padding: 7px 10px; border-radius: 8px; font-weight: 700; transition: background var(--speed), color var(--speed); }
+.nav a:hover { background: var(--surface-tint); color: var(--primary-dark); }
+.metric-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.audit-edit-diff { display: block; color: var(--danger) !important; font-weight: 700; margin-top: 3px; }
+
+.risk-panel { border-color: rgba(39, 129, 111, 0.22); background: linear-gradient(180deg, #ffffff 0%, #fbfdfb 100%); }
+.risk-level-badge { display: inline-flex; align-items: center; padding: 5px 10px; border-radius: 999px; font-size: 12px; font-weight: 900; border: 1px solid transparent; white-space: nowrap; }
+.risk-level-badge.risk-low { background: var(--pass-bg); color: var(--pass-ink); border-color: rgba(17, 109, 88, 0.16); }
+.risk-level-badge.risk-medium { background: var(--warn-bg); color: var(--warn); border-color: rgba(155, 107, 23, 0.22); }
+.risk-level-badge.risk-high { background: var(--blocked-bg); color: var(--danger); border-color: rgba(185, 70, 61, 0.22); }
+.risk-empty { display: flex; gap: 12px; align-items: center; border: 1px dashed var(--line-strong); border-radius: var(--radius-sm); padding: 14px; color: var(--muted); background: var(--surface); }
+.risk-empty strong { color: var(--ink); display: block; margin-bottom: 3px; }
+.risk-empty p { margin: 0; }
+.risk-overview { display: grid; grid-template-columns: 142px 1fr; gap: 18px; align-items: center; padding: 14px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface-raised); }
+.risk-ring-wrap { position: relative; width: 132px; height: 132px; display: grid; place-items: center; margin: 0 auto; }
+.risk-ring { width: 132px; height: 132px; display: block; }
+.risk-ring-track { fill: none; stroke: #eee9df; stroke-width: 9; }
+.risk-ring-value { fill: none; stroke-width: 9; stroke-linecap: round; transition: stroke-dashoffset 500ms ease; }
+.risk-ring-value.risk-low { stroke: var(--accent); }
+.risk-ring-value.risk-medium { stroke: #c58a1c; }
+.risk-ring-value.risk-high { stroke: var(--danger); }
+.risk-ring-score { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; line-height: 1.05; }
+.risk-ring-score strong { font-size: 32px; font-weight: 900; color: var(--ink); }
+.risk-ring-score small { font-size: 11px; color: var(--muted); font-weight: 700; }
+.risk-summary { display: grid; gap: 8px; min-width: 0; }
+.risk-summary-line { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.risk-summary-line strong { font-size: 17px; }
+.risk-summary p { margin: 0; color: var(--muted); font-size: 13px; }
+.risk-meter { height: 9px; background: #efeae1; border-radius: 999px; overflow: hidden; }
+.risk-meter-fill { display: block; height: 100%; border-radius: inherit; transition: width 500ms ease; }
+.risk-meter-fill.risk-low { background: var(--accent); }
+.risk-meter-fill.risk-medium { background: #c58a1c; }
+.risk-meter-fill.risk-high { background: var(--danger); }
+.risk-meter-labels { display: flex; justify-content: space-between; font-size: 10px; color: var(--subtle); }
+.risk-checks, .human-edit-diff { display: grid; gap: 8px; }
+.risk-checks h4, .human-edit-diff h4 { margin: 6px 0 0; font-size: 13px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+.risk-pass-line { display: flex; align-items: center; gap: 7px; color: var(--pass-ink); background: var(--pass-bg); border-radius: var(--radius-sm); padding: 8px 10px; font-size: 13px; font-weight: 700; }
+.risk-check { border: 1px solid var(--line); border-left-width: 4px; border-radius: var(--radius-sm); padding: 11px 12px; background: var(--surface-raised); display: grid; gap: 6px; }
+.risk-check-high { border-left-color: var(--danger); background: #fffafa; }
+.risk-check-medium { border-left-color: #c58a1c; background: #fffdf7; }
+.risk-check-low, .risk-check-info { border-left-color: var(--info); }
+.risk-check-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; flex-wrap: wrap; }
+.risk-check-head > div:first-child { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.risk-check-head strong { font-size: 14px; }
+.risk-check-head code, .risk-evidence code, .policy-rule-title code, .risk-dist-row code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11px; color: var(--muted); background: #f4f0e8; border-radius: 5px; padding: 2px 5px; }
+.risk-check p { margin: 0; font-size: 13px; color: var(--ink); }
+.risk-evidence-list { display: grid; gap: 5px; }
+.risk-evidence { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 6px 8px; border-radius: 6px; background: #f8f5ee; font-size: 12px; }
+.risk-evidence-field { font-weight: 800; color: var(--primary-dark); }
+.risk-evidence-value { font-weight: 700; }
+.risk-evidence-compare { color: var(--muted); }
+.risk-evidence-expected { color: var(--pass-ink); font-weight: 700; }
+.edit-diff-list { display: grid; gap: 6px; }
+.edit-diff-row { display: grid; grid-template-columns: minmax(120px, 0.7fr) 1.3fr; gap: 10px; align-items: center; border: 1px solid var(--line); border-radius: var(--radius-sm); padding: 9px 10px; background: var(--surface-raised); }
+.edit-diff-high { border-color: rgba(185, 70, 61, 0.32); background: #fff7f4; box-shadow: inset 3px 0 0 var(--danger); }
+.edit-diff-medium { border-color: rgba(155, 107, 23, 0.26); background: #fffbf0; box-shadow: inset 3px 0 0 #c58a1c; }
+.edit-diff-label { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.edit-diff-label code { font-size: 11px; color: var(--muted); }
+.edit-diff-values { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; font-size: 13px; }
+.edit-before { color: var(--muted); text-decoration: line-through; }
+.edit-after { font-weight: 900; color: var(--danger); }
+
+/* ===== 看板风险概览 ===== */
+.risk-metric { border-color: rgba(185, 70, 61, 0.2); background: linear-gradient(180deg, #ffffff, #fff8f5); }
+.risk-dist-bars { display: grid; gap: 12px; margin-top: 14px; }
+.risk-dist-row { display: grid; grid-template-columns: 108px 1fr 34px; gap: 10px; align-items: center; font-size: 13px; }
+.risk-dist-row b { text-align: right; }
+.risk-dist-track { height: 10px; border-radius: 999px; background: #efeae1; overflow: hidden; }
+.risk-dist-track i { display: block; height: 100%; border-radius: inherit; min-width: 2px; transition: width 400ms ease; }
+
+/* ===== 政策中心 ===== */
+.policy-hero { margin-bottom: 18px; background: linear-gradient(135deg, #ffffff 0%, #fbf6ee 100%); }
+.policy-hint { display: flex; gap: 8px; align-items: center; margin-top: 14px; padding: 10px 12px; border-radius: var(--radius-sm); background: var(--surface-tint); color: var(--primary-dark); font-size: 13px; font-weight: 700; }
+.policy-layout { display: grid; grid-template-columns: 290px minmax(0, 1fr); gap: 18px; align-items: start; }
+.policy-sidebar { display: grid; gap: 12px; position: sticky; top: 82px; }
+.policy-list { display: grid; gap: 9px; max-height: calc(100vh - 190px); overflow-y: auto; padding-right: 2px; }
+.policy-list-item { display: grid; gap: 4px; text-align: left; border: 1px solid var(--line); border-radius: var(--radius-sm); padding: 12px; background: var(--surface); cursor: pointer; color: var(--ink); transition: border-color var(--speed), box-shadow var(--speed), background var(--speed); }
+.policy-list-item:hover { border-color: rgba(204, 120, 92, 0.45); }
+.policy-list-item.is-selected { border-color: var(--primary); background: #fff8f0; box-shadow: 0 0 0 2px rgba(204, 120, 92, 0.14); }
+.policy-list-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 6px; }
+.policy-list-top strong { font-size: 13px; line-height: 1.4; }
+.policy-status { display: inline-flex; align-items: center; padding: 2px 7px; border-radius: 999px; font-size: 10px; font-weight: 900; white-space: nowrap; }
+.policy-status-active { background: var(--pass-bg); color: var(--pass-ink); }
+.policy-status-draft { background: var(--info-bg); color: var(--info); }
+.policy-status-archived { background: #f0ece5; color: var(--muted); }
+.policy-main { display: grid; gap: 18px; min-width: 0; }
+.policy-detail, .policy-simulator { display: grid; gap: 14px; }
+.policy-meta, .policy-notes { margin: 6px 0 0; font-size: 13px; }
+.policy-notes { color: var(--ink); max-width: 760px; }
+.policy-active-banner { display: flex; align-items: center; gap: 8px; border-radius: var(--radius-sm); padding: 9px 12px; background: var(--pass-bg); color: var(--pass-ink); font-size: 13px; font-weight: 700; }
+.policy-rules-head { border-top: 1px solid var(--line); padding-top: 14px; }
+.policy-rule-list { display: grid; gap: 10px; }
+.policy-rule-card { display: grid; gap: 5px; border: 1px solid var(--line); border-left: 4px solid var(--primary); border-radius: var(--radius-sm); padding: 12px 13px; background: var(--surface); }
+.policy-rule-card.is-disabled { opacity: 0.62; border-left-color: var(--line-strong); }
+.policy-rule-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.policy-rule-title { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; flex: 1; }
+.rule-toggle { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); cursor: pointer; }
+.rule-toggle input { width: 16px; height: 16px; accent-color: var(--accent); }
+.policy-clause { margin: 0; font-weight: 800; font-size: 13px; color: var(--primary-dark); }
+.policy-message { margin: 0; font-size: 13px; color: var(--ink); }
+.policy-rule-json { display: flex; flex-wrap: wrap; gap: 6px; }
+.policy-rule-json span { max-width: 100%; overflow-wrap: anywhere; border-radius: 6px; background: #f6f2ea; padding: 4px 7px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11px; color: var(--muted); }
+.policy-rule-json b { color: var(--ink); margin-right: 4px; }
+.sim-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+.sim-form { display: grid; gap: 10px; }
+.sim-context-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; }
+.sim-form textarea { min-height: 200px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; line-height: 1.5; }
+.sim-result { display: grid; gap: 12px; min-height: 280px; border: 1px solid var(--line); border-radius: var(--radius); padding: 14px; background: var(--surface); align-content: start; }
+.sim-result-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
+.sim-result-head small { color: var(--muted); font-size: 11px; }
+.sim-result-head h3 { margin-top: 3px; font-size: 17px; }
+.sim-metrics { display: flex; flex-wrap: wrap; gap: 6px; }
+.sim-rule-list { display: grid; gap: 8px; }
+.sim-rule { border: 1px solid var(--line); border-left: 4px solid var(--info); border-radius: var(--radius-sm); padding: 10px; background: var(--surface-raised); display: grid; gap: 5px; }
+.sim-rule-block { border-left-color: var(--danger); background: #fffafa; }
+.sim-rule-warn { border-left-color: #c58a1c; background: #fffdf8; }
+.sim-rule-require_approval { border-left-color: var(--warn); background: #fffaf1; }
+.sim-rule-head { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.sim-rule-head small { color: var(--muted); margin-left: auto; }
+.sim-rule p { margin: 0; font-size: 13px; font-weight: 700; }
+.sim-rule blockquote { margin: 0; padding: 6px 8px; border-radius: 6px; background: #f7f3eb; color: var(--primary-dark); font-size: 12px; font-weight: 700; }
+.sim-message-block { display: grid; gap: 5px; }
+.sim-message-block h4 { margin: 0; font-size: 12px; color: var(--muted); }
+.sim-block, .sim-warn { margin: 0; border-radius: 7px; padding: 7px 9px; font-size: 12px; font-weight: 700; }
+.sim-block { background: var(--blocked-bg); color: var(--danger); }
+.sim-warn { background: var(--warn-bg); color: var(--warn); }
+.sim-placeholder { min-height: 240px; display: grid; place-content: center; justify-items: center; text-align: center; gap: 8px; color: var(--muted); }
+.sim-placeholder strong { color: var(--ink); font-size: 15px; }
+.sim-placeholder p { margin: 0; max-width: 260px; }
+.policy-dialog { width: min(780px, 100%); max-height: 90vh; overflow-y: auto; }
+.policy-form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 11px; }
+.policy-form-grid textarea { min-height: 86px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; }
+.pill.info { background: var(--info-bg); color: var(--info); }
+
 @media (max-width: 960px) {
-  .metric-grid, .grid-two, .wide-left, .review-grid, .field-grid, .filters, .step-grid, .command-input, .agent-workspace, .approval-snapshot, .snapshot-hero, .evidence-grid, .reimbursement-info-grid { grid-template-columns: 1fr; }
+  .metric-grid, .grid-two, .wide-left, .review-grid, .field-grid, .filters, .step-grid, .command-input, .agent-workspace, .approval-snapshot, .snapshot-hero, .evidence-grid, .reimbursement-info-grid, .policy-layout, .sim-grid, .policy-form-grid, .sim-context-grid, .risk-overview, .edit-diff-row { grid-template-columns: 1fr; }
   .transcript-col { position: static; }
+  .policy-sidebar { position: static; }
+  .policy-list { max-height: none; }
+  .metric-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .stepper { grid-template-columns: 1fr; }
   .field-full { grid-column: span 1; }
   .mobile-tabs { display: flex; gap: 8px; margin: 14px 0; overflow-x: auto; }

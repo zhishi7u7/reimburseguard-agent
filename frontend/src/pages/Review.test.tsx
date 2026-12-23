@@ -108,7 +108,7 @@ beforeEach(() => {
 test("renders the split agent workspace with a one-click run entry", async () => {
   renderReview();
 
-  expect(await screen.findByRole("heading", {name: "智票 Agent 工作台"})).toBeInTheDocument();
+  expect(await screen.findByRole("heading", {name: "智票风控 Agent 工作台"})).toBeInTheDocument();
   expect(screen.getByRole("button", {name: /让 Agent 处理这张票据/})).toBeInTheDocument();
   // 制品面板持久展示，而非分步隐藏
   expect(screen.getByRole("heading", {name: "结构化字段"})).toBeInTheDocument();
@@ -226,7 +226,7 @@ test("does not auto-run the agent when opening a document route", async () => {
 
   renderReview({pathname: "/documents/doc-1", state: {autorun: true}});
 
-  expect(await screen.findByRole("heading", {name: "智票 Agent 工作台"})).toBeInTheDocument();
+  expect(await screen.findByRole("heading", {name: "智票风控 Agent 工作台"})).toBeInTheDocument();
   expect(fetchMock).not.toHaveBeenCalled();
 
   await user.click(screen.getByRole("button", {name: /让 Agent 处理这张票据/}));

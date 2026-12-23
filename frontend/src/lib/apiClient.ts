@@ -5,6 +5,9 @@ import type {
   AutomationRun,
   Dashboard,
   DocumentRecord,
+  PolicyRecord,
+  PolicyRule,
+  PolicyResult,
   RecentAuditEvent,
   TransactionRecord
 } from "../types";
@@ -43,6 +46,20 @@ export async function apiPatch<T>(url: string, payload: unknown): Promise<T> {
       body: JSON.stringify(payload)
     })
   );
+}
+
+export async function apiPut<T>(url: string, payload: unknown): Promise<T> {
+  return readJson<T>(
+    await fetch(url, {
+      method: "PUT",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify(payload)
+    })
+  );
+}
+
+export async function apiDelete<T>(url: string): Promise<T> {
+  return readJson<T>(await fetch(url, {method: "DELETE"}));
 }
 
 type UploadProgressCallback = (progress: number) => void;
@@ -118,5 +135,19 @@ export const api = {
   audit: (id: string) => apiGet<AuditEvent[]>(`/api/documents/${id}/audit`),
   automationRuns: (id: string) => apiGet<AutomationRun[]>(`/api/documents/${id}/automation-runs`),
   actionPlan: (id: string) => apiGet<{steps: string[]}>(`/api/documents/${id}/action-plan`),
-  agentConfig: () => apiGet<AgentConfig>("/api/agent/config")
+  agentConfig: () => apiGet<AgentConfig>("/api/agent/config"),
+  policies: () => apiGet<PolicyRecord[]>("/api/policies"),
+  createPolicy: (payload: unknown) =>
+    apiPost<PolicyRecord>("/api/policies", JSON.stringify(payload), {"Content-Type": "application/json"}),
+  updatePolicy: (id: string, payload: unknown) => apiPut<PolicyRecord>(`/api/policies/${id}`, payload),
+  addPolicyRule: (policyId: string, payload: unknown) =>
+    apiPost<PolicyRule>(`/api/policies/${policyId}/rules`, JSON.stringify(payload), {"Content-Type": "application/json"}),
+  updatePolicyRule: (policyId: string, ruleId: string, payload: unknown) =>
+    apiPut<PolicyRule>(`/api/policies/${policyId}/rules/${ruleId}`, payload),
+  deletePolicyRule: (policyId: string, ruleId: string) =>
+    apiDelete<{deleted: string}>(`/api/policies/${policyId}/rules/${ruleId}`),
+  activatePolicy: (id: string) => apiPost<PolicyRecord>(`/api/policies/${id}/activate`),
+  archivePolicy: (id: string) => apiPost<PolicyRecord>(`/api/policies/${id}/archive`),
+  simulatePolicy: (payload: unknown) =>
+    apiPost<PolicyResult>("/api/policies/simulate", JSON.stringify(payload), {"Content-Type": "application/json"})
 };

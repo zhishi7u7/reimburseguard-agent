@@ -1,5 +1,6 @@
 from fastapi.testclient import TestClient
 
+from app.dashboard import build_dashboard
 from app.main import create_app
 from app.policy_engine import evaluate_policy_rules, load_default_policy
 from app.risk import (
@@ -263,3 +264,59 @@ def test_api_patch_records_human_edits_diff_and_blocks_on_policy_check(tmp_path)
     assert stored["policy_status"] == "blocked"
     assert stored["risk_score"] >= 75
     assert any(item["key"] == "human_edit_amount_raised" for item in stored["risk_result"]["triggered_checks"])
+
+
+def test_dashboard_reports_risk_distribution_and_interception_statistics():
+    documents = [
+        {
+            "id": "d1",
+            "status": "needs_review",
+            "policy_status": "blocked",
+            "processing_stage": "blocked",
+            "fields": {"category": "餐饮", "total_amount": 100.0},
+            "risk_score": 90,
+            "risk_result": {
+                "risk_score": 90,
+                "risk_level": "high",
+                "threshold": 70,
+                "requires_review": True,
+                "blocking_findings": [{"key": "split_invoice_suspected"}],
+                "triggered_checks": [
+                    {"key": "split_invoice_suspected", "title": "拆票识别"},
+                    {"key": "human_edit_amount_raised", "title": "人工改值：金额调高"},
+                ],
+            },
+            "policy_result": {"matched_rules": [{"clause_ref": "第 8.1 条 高风险报销必须转人工复核", "rule_key": "high_risk_threshold"}]},
+        },
+        {
+            "id": "d2",
+            "status": "ready",
+            "policy_status": "pass",
+            "processing_stage": "auto_ready",
+            "fields": {"category": "办公/云服务", "total_amount": 109.0},
+            "risk_score": 0,
+            "risk_result": {"risk_score": 0, "risk_level": "low", "threshold": 70, "triggered_checks": []},
+            "policy_result": {"matched_rules": []},
+        },
+        {
+            "id": "d3",
+            "status": "needs_review",
+            "policy_status": "warning",
+            "processing_stage": "needs_human_review",
+            "fields": {"category": "餐饮", "total_amount": 60.0},
+            "risk_score": 48,
+            "risk_result": {
+                "risk_score": 48,
+                "risk_level": "medium",
+                "threshold": 70,
+                "triggered_checks": [{"key": "low_confidence_or_missing_fields", "title": "关键字段置信度与完整性"}],
+            },
+            "policy_result": {"matched_rules": []},
+        },
+    ]
+    dashboard = build_dashboard(documents, [], [])
+    assert dashboard["risk_distribution"] == {"low": 1, "medium": 1, "high": 1}
+    assert dashboard["risk_intercepted_count"] == 1
+    assert {"key": "split_invoice_suspected", "title": "拆票识别", "count": 1} in dashboard["risk_triggered_checks"]
+    assert {"key": "human_edit_amount_raised", "title": "人工改值：金额调高", "count": 1} in dashboard["risk_triggered_checks"]
+    assert dashboard["policy_clause_hits"][0]["count"] == 1

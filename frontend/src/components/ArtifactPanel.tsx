@@ -7,6 +7,7 @@ import {Button} from "./Button";
 import {ConfidenceMeter} from "./ConfidenceMeter";
 import {DetailDisclosure} from "./DetailDisclosure";
 import {Lightbox} from "./Lightbox";
+import {RiskPanel} from "./RiskPanel";
 import {StatusBadge} from "./StatusBadge";
 import type {DocumentRecord, ReimbursementInfo, ReimbursementMode} from "../types";
 
@@ -22,6 +23,7 @@ export const fieldSchema = z.object({
   tax_amount: z.string().optional(),
   total_amount: z.string().min(1, "总金额必填"),
   category: z.string().min(1, "消费类别必填"),
+  currency: z.string().optional(),
   payment_method: z.string().optional(),
   line_items: z.string().optional(),
   notes: z.string().optional()
@@ -43,6 +45,7 @@ export function toFormValues(document: DocumentRecord): FieldForm {
     tax_amount: fields.tax_amount?.toString() || "",
     total_amount: fields.total_amount?.toString() || "",
     category: fields.category || "",
+    currency: fields.currency || "CNY",
     payment_method: fields.payment_method || "",
     line_items: fields.line_items.map((item) => `${item.name} ${item.amount ?? ""}`.trim()).join("\n"),
     notes: fields.notes.join("\n")
@@ -61,6 +64,7 @@ const FIELD_LABELS: Array<[keyof FieldForm, string]> = [
   ["tax_amount", "税额"],
   ["total_amount", "总金额"],
   ["category", "消费类别"],
+  ["currency", "币种"],
   ["payment_method", "支付方式"]
 ];
 
@@ -585,6 +589,8 @@ export function ArtifactPanel({
           </div>
         )}
       </section>
+
+      <RiskPanel document={document} />
 
       <section className="artifact-card">
         <h3>字段置信度</h3>

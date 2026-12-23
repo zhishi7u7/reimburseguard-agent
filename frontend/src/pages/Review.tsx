@@ -438,7 +438,18 @@ export function Review() {
             <h3>审计时间线</h3>
             <ol className="timeline">
               {(auditQuery.data || []).map((event) => (
-                <li key={event.id}><strong>{event.title}</strong><small>{event.created_at} · {event.event_type}</small></li>
+                <li key={event.id}>
+                  <strong>{event.title}</strong>
+                  <small>{event.created_at} · {event.event_type}</small>
+                  {Array.isArray(event.detail?.human_edits) && (event.detail.human_edits as Array<Record<string, unknown>>).length > 0 && (
+                    <small className="audit-edit-diff">
+                      {(event.detail.human_edits as Array<Record<string, unknown>>)
+                        .filter((edit) => edit.risk_level === "high")
+                        .map((edit) => `${edit.label || edit.field}: ${String(edit.before ?? "—")} → ${String(edit.after ?? "—")}`)
+                        .join("；")}
+                    </small>
+                  )}
+                </li>
               ))}
               {!auditQuery.data?.length && <EmptyState title="暂无审计记录" />}
             </ol>
