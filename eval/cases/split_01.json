@@ -1,0 +1,104 @@
+{
+  "id": "split_01",
+  "category": "拆票",
+  "description": "同商户同购买方 3 天内 3 张餐饮票合计 370 元超过 300 元类别上限",
+  "employee": {
+    "id": "E301",
+    "grade": "P6",
+    "city_tier": 1
+  },
+  "mode": "personal",
+  "documents": [
+    "receipts/split_01.png"
+  ],
+  "context": {
+    "evaluation_date": "2026-12-20",
+    "existing_documents": [
+      {
+        "id": "hist_split_meal_a",
+        "employee_id": "E001",
+        "status": "submitted",
+        "file_sha256": "sha-hist_split_meal_a",
+        "fields": {
+          "document_type": "发票",
+          "seller_name": "城南咖啡",
+          "invoice_code": "",
+          "invoice_number": "EVSPLIT01-A",
+          "issue_date": "2026-12-17",
+          "buyer_name": "杭州澄川智能科技有限公司",
+          "buyer_tax_id": "91330100MA7ZP0000Q",
+          "subtotal_amount": 180.0,
+          "tax_amount": 0.0,
+          "total_amount": 180.0,
+          "category": "餐饮",
+          "currency": "CNY",
+          "payment_method": "个人微信",
+          "line_items": [
+            {
+              "name": "客户咖啡",
+              "amount": 40.0
+            }
+          ],
+          "confidence": 0.9,
+          "notes": []
+        }
+      },
+      {
+        "id": "hist_split_meal_b",
+        "employee_id": "E002",
+        "status": "submitted",
+        "file_sha256": "sha-hist_split_meal_b",
+        "fields": {
+          "document_type": "发票",
+          "seller_name": "城南咖啡",
+          "invoice_code": "",
+          "invoice_number": "EVSPLIT01-B",
+          "issue_date": "2026-12-20",
+          "buyer_name": "杭州澄川智能科技有限公司",
+          "buyer_tax_id": "91330100MA7ZP0000Q",
+          "subtotal_amount": 150.0,
+          "tax_amount": 0.0,
+          "total_amount": 150.0,
+          "category": "餐饮",
+          "currency": "CNY",
+          "payment_method": "个人微信",
+          "line_items": [
+            {
+              "name": "客户咖啡",
+              "amount": 40.0
+            }
+          ],
+          "confidence": 0.9,
+          "notes": []
+        }
+      }
+    ],
+    "transactions": [],
+    "reimbursement_info": {
+      "reimburser_name": "员工E301",
+      "payee_account": "622200000000E301",
+      "payee_bank": "招商银行"
+    }
+  },
+  "expected": {
+    "decision": "blocked",
+    "blockers": [
+      "split_invoice_suspected"
+    ],
+    "fields": {
+      "document_type": "发票",
+      "seller_name": "城南咖啡",
+      "invoice_code": "",
+      "invoice_number": "EVSPLIT01",
+      "issue_date": "2026-12-19",
+      "buyer_name": "杭州澄川智能科技有限公司",
+      "buyer_tax_id": "91330100MA7ZP0000Q",
+      "subtotal_amount": 40.0,
+      "tax_amount": 0.0,
+      "total_amount": 40.0,
+      "category": "餐饮",
+      "currency": "CNY",
+      "payment_method": "个人微信"
+    }
+  }
+}

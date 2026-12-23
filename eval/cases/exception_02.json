@@ -1,0 +1,43 @@
+{
+  "id": "exception_02",
+  "category": "政策例外",
+  "description": "P7 员工一线城市住宿 1100 元，不在一线 P5-P6 标准适用范围",
+  "employee": {
+    "id": "E602",
+    "grade": "P7",
+    "city_tier": 1
+  },
+  "mode": "personal",
+  "documents": [
+    "receipts/exception_02.png"
+  ],
+  "context": {
+    "evaluation_date": "2026-12-20",
+    "existing_documents": [],
+    "transactions": [],
+    "reimbursement_info": {
+      "reimburser_name": "员工E602",
+      "payee_account": "622200000000E602",
+      "payee_bank": "招商银行"
+    }
+  },
+  "expected": {
+    "decision": "pass",
+    "blockers": [],
+    "fields": {
+      "document_type": "发票",
+      "seller_name": "杭城悦庭酒店管理有限公司",
+      "invoice_code": "",
+      "invoice_number": "EV0920261209",
+      "issue_date": "2026-12-09",
+      "buyer_name": "杭州澄川智能科技有限公司",
+      "buyer_tax_id": "91330100MA7ZP0000Q",
+      "subtotal_amount": 1037.74,
+      "tax_amount": 62.26,
+      "total_amount": 1100.0,
+      "category": "差旅住宿",
+      "currency": "CNY",
+      "payment_method": "个人微信"
+    }
+  }
+}

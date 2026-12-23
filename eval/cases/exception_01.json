@@ -1,0 +1,43 @@
+{
+  "id": "exception_01",
+  "category": "政策例外",
+  "description": "二线城市 P5 住宿 750 元，不适用一线城市 600 元标准",
+  "employee": {
+    "id": "E601",
+    "grade": "P5",
+    "city_tier": 2
+  },
+  "mode": "personal",
+  "documents": [
+    "receipts/exception_01.png"
+  ],
+  "context": {
+    "evaluation_date": "2026-12-20",
+    "existing_documents": [],
+    "transactions": [],
+    "reimbursement_info": {
+      "reimburser_name": "员工E601",
+      "payee_account": "622200000000E601",
+      "payee_bank": "招商银行"
+    }
+  },
+  "expected": {
+    "decision": "pass",
+    "blockers": [],
+    "fields": {
+      "document_type": "发票",
+      "seller_name": "苏城悦居酒店有限公司",
+      "invoice_code": "",
+      "invoice_number": "EV0820261208",
+      "issue_date": "2026-12-08",
+      "buyer_name": "杭州澄川智能科技有限公司",
+      "buyer_tax_id": "91330100MA7ZP0000Q",
+      "subtotal_amount": 707.55,
+      "tax_amount": 42.45,
+      "total_amount": 750.0,
+      "category": "差旅住宿",
+      "currency": "CNY",
+      "payment_method": "个人微信"
+    }
+  }
+}

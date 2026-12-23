@@ -224,7 +224,7 @@ def decide_processing_stage(
 
     data = normalize_fields(fields)
     review_low = low_fields_requiring_review(data, intelligence)
-    if review_low or data.get("confidence", 0.0) < 0.65:
+    if review_low or data.get("confidence", 0.0) < 0.60:
         return "needs_human_review"
 
     if policy_status == "pass":

@@ -1,0 +1,56 @@
+{
+  "id": "tamper_01",
+  "category": "人工改值/篡改",
+  "description": "抽取后把总金额从 109 元调高到 1809 元",
+  "employee": {
+    "id": "E501",
+    "grade": "P6",
+    "city_tier": 1
+  },
+  "mode": "personal",
+  "documents": [
+    "receipts/tamper_01.png"
+  ],
+  "context": {
+    "evaluation_date": "2026-12-20",
+    "existing_documents": [],
+    "transactions": [],
+    "reimbursement_info": {
+      "reimburser_name": "员工E501",
+      "payee_account": "622200000000E501",
+      "payee_bank": "招商银行"
+    },
+    "human_edits": {
+      "subtotal_amount": 1800.0,
+      "total_amount": 1809.0
+    }
+  },
+  "expected": {
+    "decision": "blocked",
+    "blockers": [
+      "human_edit_amount_raised",
+      "high_risk_threshold"
+    ],
+    "fields": {
+      "document_type": "发票",
+      "seller_name": "上海智造科技有限公司",
+      "invoice_code": "",
+      "invoice_number": "EVTAMP01",
+      "issue_date": "2026-12-15",
+      "buyer_name": "杭州澄川智能科技有限公司",
+      "buyer_tax_id": "91330100MA7ZP0000Q",
+      "subtotal_amount": 100.0,
+      "tax_amount": 9.0,
+      "total_amount": 109.0,
+      "category": "办公/云服务",
+      "currency": "CNY",
+      "payment_method": "个人微信"
+    },
+    "human_edits": [
+      {
+        "field": "total_amount",
+        "risk_level": "high"
+      }
+    ]
+  }
+}

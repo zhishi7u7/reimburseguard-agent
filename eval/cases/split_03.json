@@ -1,0 +1,104 @@
+{
+  "id": "split_03",
+  "category": "拆票",
+  "description": "同商户同购买方 3 天内 3 张交通票合计 1220 元超过 800 元类别上限",
+  "employee": {
+    "id": "E303",
+    "grade": "P6",
+    "city_tier": 1
+  },
+  "mode": "personal",
+  "documents": [
+    "receipts/split_03.png"
+  ],
+  "context": {
+    "evaluation_date": "2026-12-20",
+    "existing_documents": [
+      {
+        "id": "hist_split_transport_a",
+        "employee_id": "E012",
+        "status": "submitted",
+        "file_sha256": "sha-hist_split_transport_a",
+        "fields": {
+          "document_type": "发票",
+          "seller_name": "城际出行服务有限公司",
+          "invoice_code": "",
+          "invoice_number": "EVSPLIT03-A",
+          "issue_date": "2026-12-10",
+          "buyer_name": "杭州澄川智能科技有限公司",
+          "buyer_tax_id": "91330100MA7ZP0000Q",
+          "subtotal_amount": 458.72,
+          "tax_amount": 41.28,
+          "total_amount": 500.0,
+          "category": "交通出行",
+          "currency": "CNY",
+          "payment_method": "个人微信",
+          "line_items": [
+            {
+              "name": "网约车行程",
+              "amount": 320.0
+            }
+          ],
+          "confidence": 0.9,
+          "notes": []
+        }
+      },
+      {
+        "id": "hist_split_transport_b",
+        "employee_id": "E013",
+        "status": "submitted",
+        "file_sha256": "sha-hist_split_transport_b",
+        "fields": {
+          "document_type": "发票",
+          "seller_name": "城际出行服务有限公司",
+          "invoice_code": "",
+          "invoice_number": "EVSPLIT03-B",
+          "issue_date": "2026-12-14",
+          "buyer_name": "杭州澄川智能科技有限公司",
+          "buyer_tax_id": "91330100MA7ZP0000Q",
+          "subtotal_amount": 366.97,
+          "tax_amount": 33.03,
+          "total_amount": 400.0,
+          "category": "交通出行",
+          "currency": "CNY",
+          "payment_method": "个人微信",
+          "line_items": [
+            {
+              "name": "网约车行程",
+              "amount": 320.0
+            }
+          ],
+          "confidence": 0.9,
+          "notes": []
+        }
+      }
+    ],
+    "transactions": [],
+    "reimbursement_info": {
+      "reimburser_name": "员工E303",
+      "payee_account": "622200000000E303",
+      "payee_bank": "招商银行"
+    }
+  },
+  "expected": {
+    "decision": "blocked",
+    "blockers": [
+      "split_invoice_suspected"
+    ],
+    "fields": {
+      "document_type": "发票",
+      "seller_name": "城际出行服务有限公司",
+      "invoice_code": "",
+      "invoice_number": "EVSPLIT03",
+      "issue_date": "2026-12-12",
+      "buyer_name": "杭州澄川智能科技有限公司",
+      "buyer_tax_id": "91330100MA7ZP0000Q",
+      "subtotal_amount": 293.58,
+      "tax_amount": 26.42,
+      "total_amount": 320.0,
+      "category": "交通出行",
+      "currency": "CNY",
+      "payment_method": "个人微信"
+    }
+  }
+}

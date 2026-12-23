@@ -1,0 +1,127 @@
+{
+  "version": "1.0",
+  "description": "30 条合成报销评测用例，全部票据为程序生成的虚拟数据。",
+  "evaluation_date": "2026-12-20",
+  "cases": [
+    {
+      "id": "normal_01",
+      "category": "正常"
+    },
+    {
+      "id": "normal_02",
+      "category": "正常"
+    },
+    {
+      "id": "normal_03",
+      "category": "正常"
+    },
+    {
+      "id": "normal_04",
+      "category": "正常"
+    },
+    {
+      "id": "normal_05",
+      "category": "正常"
+    },
+    {
+      "id": "normal_06",
+      "category": "正常"
+    },
+    {
+      "id": "normal_07",
+      "category": "正常"
+    },
+    {
+      "id": "normal_08",
+      "category": "正常"
+    },
+    {
+      "id": "over_01",
+      "category": "超限"
+    },
+    {
+      "id": "over_02",
+      "category": "超限"
+    },
+    {
+      "id": "over_03",
+      "category": "超限"
+    },
+    {
+      "id": "over_04",
+      "category": "超限"
+    },
+    {
+      "id": "over_05",
+      "category": "超限"
+    },
+    {
+      "id": "dup_01",
+      "category": "重复"
+    },
+    {
+      "id": "dup_02",
+      "category": "重复"
+    },
+    {
+      "id": "dup_03",
+      "category": "重复"
+    },
+    {
+      "id": "dup_04",
+      "category": "重复"
+    },
+    {
+      "id": "dup_05",
+      "category": "重复"
+    },
+    {
+      "id": "split_01",
+      "category": "拆票"
+    },
+    {
+      "id": "split_02",
+      "category": "拆票"
+    },
+    {
+      "id": "split_03",
+      "category": "拆票"
+    },
+    {
+      "id": "low_01",
+      "category": "低置信度/缺件"
+    },
+    {
+      "id": "low_02",
+      "category": "低置信度/缺件"
+    },
+    {
+      "id": "low_03",
+      "category": "低置信度/缺件"
+    },
+    {
+      "id": "low_04",
+      "category": "低置信度/缺件"
+    },
+    {
+      "id": "tamper_01",
+      "category": "人工改值/篡改"
+    },
+    {
+      "id": "tamper_02",
+      "category": "人工改值/篡改"
+    },
+    {
+      "id": "tamper_03",
+      "category": "人工改值/篡改"
+    },
+    {
+      "id": "exception_01",
+      "category": "政策例外"
+    },
+    {
+      "id": "exception_02",
+      "category": "政策例外"
+    }
+  ]
+}

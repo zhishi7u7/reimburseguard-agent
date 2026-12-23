@@ -1,0 +1,46 @@
+{
+  "id": "over_03",
+  "category": "超限",
+  "description": "一线城市 P5 住宿 1500 元住 2 晚，单晚 750 元超标准",
+  "employee": {
+    "id": "E113",
+    "grade": "P5",
+    "city_tier": 1
+  },
+  "mode": "personal",
+  "documents": [
+    "receipts/over_03.png"
+  ],
+  "context": {
+    "evaluation_date": "2026-12-20",
+    "existing_documents": [],
+    "transactions": [],
+    "reimbursement_info": {
+      "reimburser_name": "员工E113",
+      "payee_account": "622200000000E113",
+      "payee_bank": "招商银行"
+    },
+    "nights": 2
+  },
+  "expected": {
+    "decision": "blocked",
+    "blockers": [
+      "lodging_first_tier_p5_p6"
+    ],
+    "fields": {
+      "document_type": "发票",
+      "seller_name": "杭城悦庭酒店管理有限公司",
+      "invoice_code": "",
+      "invoice_number": "EV0520261210",
+      "issue_date": "2026-12-10",
+      "buyer_name": "杭州澄川智能科技有限公司",
+      "buyer_tax_id": "91330100MA7ZP0000Q",
+      "subtotal_amount": 1415.09,
+      "tax_amount": 84.91,
+      "total_amount": 1500.0,
+      "category": "差旅住宿",
+      "currency": "CNY",
+      "payment_method": "个人微信"
+    }
+  }
+}

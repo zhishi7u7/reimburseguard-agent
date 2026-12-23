@@ -236,8 +236,12 @@ def compute_human_edits(
             new_text = str(new or "")
             if old_text == new_text:
                 continue
-            risk_level = "medium" if key in {"invoice_number", "issue_date", "seller_name", "total_amount"} else "low"
-            change_type = "modified"
+            if key in {"invoice_number", "invoice_code", "issue_date", "seller_name", "buyer_name", "buyer_tax_id"}:
+                risk_level = "high"
+                change_type = "identity_modified"
+            else:
+                risk_level = "medium" if key in {"total_amount", "category"} else "low"
+                change_type = "modified"
         edits.append(
             {
                 "field": key,
@@ -520,12 +524,13 @@ def evaluate_risk(
 
     # 5. Human edit tampering.
     current_edits = list(human_edits or [])
-    high_edits = [
+    amount_raised_edits = [
         edit for edit in current_edits
-        if edit.get("risk_level") == "high" or edit.get("change_type") == "amount_increased" and edit.get("field") == "total_amount"
+        if edit.get("field") == "total_amount"
+        and (edit.get("risk_level") == "high" or edit.get("change_type") == "amount_increased")
     ]
-    if high_edits:
-        edit = high_edits[0]
+    if amount_raised_edits:
+        edit = amount_raised_edits[0]
         checks.append(
             _check(
                 "human_edit_amount_raised",
@@ -549,6 +554,35 @@ def evaluate_risk(
                 message="未发现金额调高",
             )
         )
+    identity_edits = [
+        edit for edit in current_edits
+        if edit.get("change_type") == "identity_modified"
+    ]
+    if identity_edits:
+        edit = identity_edits[0]
+        checks.append(
+            _check(
+                "human_edit_identity_modified",
+                "人工改值：票据身份字段篡改",
+                triggered=True,
+                severity="high",
+                weight=70,
+                blocking=False,
+                message=f"人工修改了关键身份字段「{edit.get('label', edit.get('field'))}」：{edit.get('before')} → {edit.get('after')}",
+                evidence=[_evidence(str(edit.get("field")), edit.get("after"), edit.get("before"), "human_edit_identity_modified", expected="与 AI 抽取快照一致")],
+            )
+        )
+    else:
+        checks.append(
+            _check(
+                "human_edit_identity_modified",
+                "人工改值：票据身份字段篡改",
+                triggered=False,
+                severity="high",
+                weight=0,
+                message="未发现身份字段篡改",
+            )
+        )
     if current_edits:
         checks.append(
             _check(
@@ -556,7 +590,7 @@ def evaluate_risk(
                 "人工改值留痕",
                 triggered=True,
                 severity="medium" if any(edit.get("risk_level") in {"high", "medium"} for edit in current_edits) else "low",
-                weight=10 if not high_edits else 0,
+                weight=10 if not amount_raised_edits and not identity_edits else 0,
                 blocking=False,
                 message=f"人工已修改 {len(current_edits)} 个字段，diff 已记录",
                 evidence=[_evidence(str(edit.get("field")), edit.get("after"), edit.get("before"), "human_edit_modified") for edit in current_edits],

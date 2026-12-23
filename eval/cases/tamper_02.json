@@ -1,0 +1,55 @@
+{
+  "id": "tamper_02",
+  "category": "人工改值/篡改",
+  "description": "小票抽取后把总金额从 58 元调高到 198 元",
+  "employee": {
+    "id": "E502",
+    "grade": "P6",
+    "city_tier": 1
+  },
+  "mode": "personal",
+  "documents": [
+    "receipts/tamper_02.png"
+  ],
+  "context": {
+    "evaluation_date": "2026-12-20",
+    "existing_documents": [],
+    "transactions": [],
+    "reimbursement_info": {
+      "reimburser_name": "员工E502",
+      "payee_account": "622200000000E502",
+      "payee_bank": "招商银行"
+    },
+    "human_edits": {
+      "total_amount": 198.0
+    }
+  },
+  "expected": {
+    "decision": "blocked",
+    "blockers": [
+      "human_edit_amount_raised",
+      "high_risk_threshold"
+    ],
+    "fields": {
+      "document_type": "小票",
+      "seller_name": "城南咖啡",
+      "invoice_code": "",
+      "invoice_number": "",
+      "issue_date": "2026-12-15",
+      "buyer_name": "",
+      "buyer_tax_id": "",
+      "subtotal_amount": null,
+      "tax_amount": null,
+      "total_amount": 58.0,
+      "category": "餐饮",
+      "currency": "CNY",
+      "payment_method": "个人微信"
+    },
+    "human_edits": [
+      {
+        "field": "total_amount",
+        "risk_level": "high"
+      }
+    ]
+  }
+}

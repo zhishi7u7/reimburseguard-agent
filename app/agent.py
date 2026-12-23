@@ -6,7 +6,7 @@ from typing import Any, Callable, Iterator
 
 from .config import Settings
 from .intelligence import low_fields_requiring_review
-from .llm import build_llm_request_options, create_chat_completion_with_retry
+from .llm import build_llm_request_options, create_chat_completion_with_retry, record_llm_usage
 
 
 SAFE_AGENT_TOOLS = {
@@ -470,6 +470,7 @@ class ExpenseAgent:
                 options = build_llm_request_options(self.settings, messages)
                 options["tools"] = build_agent_tool_definitions()
                 response = create_chat_completion_with_retry(client, options)
+                record_llm_usage(response)
                 message = response.choices[0].message
                 tool_calls = getattr(message, "tool_calls", None) or []
 

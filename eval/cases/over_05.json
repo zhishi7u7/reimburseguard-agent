@@ -1,0 +1,45 @@
+{
+  "id": "over_05",
+  "category": "超限",
+  "description": "咨询服务单笔 2200 元超过 2000 元上限",
+  "employee": {
+    "id": "E115",
+    "grade": "P7",
+    "city_tier": 1
+  },
+  "mode": "personal",
+  "documents": [
+    "receipts/over_05.png"
+  ],
+  "context": {
+    "evaluation_date": "2026-12-20",
+    "existing_documents": [],
+    "transactions": [],
+    "reimbursement_info": {
+      "reimburser_name": "员工E115",
+      "payee_account": "622200000000E115",
+      "payee_bank": "招商银行"
+    }
+  },
+  "expected": {
+    "decision": "blocked",
+    "blockers": [
+      "single_amount_limit"
+    ],
+    "fields": {
+      "document_type": "发票",
+      "seller_name": "远见管理咨询有限公司",
+      "invoice_code": "",
+      "invoice_number": "EV0720261213",
+      "issue_date": "2026-12-13",
+      "buyer_name": "杭州澄川智能科技有限公司",
+      "buyer_tax_id": "91330100MA7ZP0000Q",
+      "subtotal_amount": 2075.47,
+      "tax_amount": 124.53,
+      "total_amount": 2200.0,
+      "category": "其他",
+      "currency": "CNY",
+      "payment_method": "个人微信"
+    }
+  }
+}

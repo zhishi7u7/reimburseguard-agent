@@ -177,8 +177,9 @@ class Storage:
         employee_grade: str = "",
         city_tier: int | None = None,
         evaluation_date: str | None = None,
+        document_id: str | None = None,
     ) -> dict[str, Any]:
-        document_id = uuid.uuid4().hex
+        document_id = document_id or uuid.uuid4().hex
         computed_status = status or ("needs_review" if not validation.get("valid") else "ready")
         if duplicate_of and status is None:
             computed_status = "duplicate"
@@ -685,6 +686,27 @@ class Storage:
             ).fetchall()
         return [dict(row) for row in rows]
 
+    def upsert_transaction(self, transaction: dict[str, Any]) -> dict[str, Any]:
+        with self._lock, self.connect() as conn:
+            conn.execute(
+                """
+                INSERT OR REPLACE INTO transactions (
+                    id, merchant, transaction_date, amount, category, cardholder, memo, status
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    str(transaction.get("id") or uuid.uuid4().hex),
+                    str(transaction.get("merchant") or ""),
+                    str(transaction.get("transaction_date") or ""),
+                    float(transaction.get("amount") or 0.0),
+                    str(transaction.get("category") or ""),
+                    str(transaction.get("cardholder") or ""),
+                    str(transaction.get("memo") or ""),
+                    str(transaction.get("status") or "unmatched"),
+                ),
+            )
+        return transaction
+
     def update_document_match(
         self, document_id: str, match_result: dict[str, Any]
     ) -> dict[str, Any]:
@@ -761,6 +783,52 @@ class Storage:
             "reimbursement_mode_updated",
             "报销模式与收款信息已更新",
             {"mode": next_mode, "mode_source": next_source, "info_complete": all(next_info.values())},
+        )
+        return self.get_document(document_id)
+
+    def update_document_context(self, document_id: str, context: dict[str, Any]) -> dict[str, Any]:
+        """Persist employee/expense context used by policy scoping and risk."""
+
+        current = self.get_document(document_id)
+        fields: dict[str, Any] = {}
+        if "employee_id" in context:
+            fields["employee_id"] = str(context.get("employee_id") or "")
+        if "employee_grade" in context or "grade" in context:
+            fields["employee_grade"] = str(context.get("employee_grade", context.get("grade")) or "").strip().upper()
+        if "city_tier" in context:
+            raw = context.get("city_tier")
+            try:
+                fields["city_tier"] = int(raw) if raw not in (None, "") else None
+            except (TypeError, ValueError):
+                fields["city_tier"] = None
+        if "evaluation_date" in context:
+            raw_date = str(context.get("evaluation_date") or "").strip()
+            fields["evaluation_date"] = raw_date or None
+        for key, column in (
+            ("nights", "nights"),
+            ("days", "days"),
+            ("person_count", "person_count"),
+            ("total_reimbursement_amount", "total_reimbursement_amount"),
+        ):
+            if key in context:
+                raw = context.get(key)
+                try:
+                    fields[column] = float(raw) if raw not in (None, "") else None
+                except (TypeError, ValueError):
+                    fields[column] = None
+        if not fields:
+            return current
+        assignments = ", ".join(f"{column} = ?" for column in fields)
+        with self._lock, self.connect() as conn:
+            conn.execute(
+                f"UPDATE documents SET {assignments} WHERE id = ?",
+                (*fields.values(), document_id),
+            )
+        self.record_audit_event(
+            document_id,
+            "context_updated",
+            "报销政策上下文已更新",
+            {"context": fields},
         )
         return self.get_document(document_id)
 

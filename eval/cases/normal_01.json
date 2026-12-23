@@ -1,0 +1,49 @@
+{
+  "id": "normal_01",
+  "category": "正常",
+  "description": "企业卡云服务发票，金额与字段完整",
+  "employee": {
+    "id": "E101",
+    "grade": "P6",
+    "city_tier": 1
+  },
+  "mode": "corporate",
+  "documents": [
+    "receipts/normal_01.png"
+  ],
+  "context": {
+    "evaluation_date": "2026-12-20",
+    "existing_documents": [],
+    "transactions": [
+      {
+        "id": "TX-EVAL-001",
+        "merchant": "北京智联云服务有限公司",
+        "transaction_date": "2026-12-10",
+        "amount": 109.0,
+        "category": "办公/云服务",
+        "cardholder": "员工E101",
+        "memo": "评测上下文交易",
+        "status": "unmatched"
+      }
+    ]
+  },
+  "expected": {
+    "decision": "pass",
+    "blockers": [],
+    "fields": {
+      "document_type": "发票",
+      "seller_name": "北京智联云服务有限公司",
+      "invoice_code": "DZ20261210001",
+      "invoice_number": "EV0120261210",
+      "issue_date": "2026-12-10",
+      "buyer_name": "杭州澄川智能科技有限公司",
+      "buyer_tax_id": "91330100MA7ZP0000Q",
+      "subtotal_amount": 100.0,
+      "tax_amount": 9.0,
+      "total_amount": 109.0,
+      "category": "办公/云服务",
+      "currency": "CNY",
+      "payment_method": "企业卡"
+    }
+  }
+}

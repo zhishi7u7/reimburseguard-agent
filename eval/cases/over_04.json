@@ -1,0 +1,52 @@
+{
+  "id": "over_04",
+  "category": "超限",
+  "description": "单次报销总额 5600 元超过 5000 元需专项审批",
+  "employee": {
+    "id": "E114",
+    "grade": "P6",
+    "city_tier": 2
+  },
+  "mode": "corporate",
+  "documents": [
+    "receipts/over_04.png"
+  ],
+  "context": {
+    "evaluation_date": "2026-12-20",
+    "existing_documents": [],
+    "transactions": [
+      {
+        "id": "TX-EVAL-006",
+        "merchant": "上海智造科技有限公司",
+        "transaction_date": "2026-12-12",
+        "amount": 109.0,
+        "category": "办公/云服务",
+        "cardholder": "员工E114",
+        "memo": "评测上下文交易",
+        "status": "unmatched"
+      }
+    ],
+    "total_reimbursement_amount": 5600.0
+  },
+  "expected": {
+    "decision": "review",
+    "blockers": [
+      "total_approval_over_5000"
+    ],
+    "fields": {
+      "document_type": "发票",
+      "seller_name": "上海智造科技有限公司",
+      "invoice_code": "",
+      "invoice_number": "EV0620261212",
+      "issue_date": "2026-12-12",
+      "buyer_name": "杭州澄川智能科技有限公司",
+      "buyer_tax_id": "91330100MA7ZP0000Q",
+      "subtotal_amount": 100.0,
+      "tax_amount": 9.0,
+      "total_amount": 109.0,
+      "category": "办公/云服务",
+      "currency": "CNY",
+      "payment_method": "企业卡"
+    }
+  }
+}

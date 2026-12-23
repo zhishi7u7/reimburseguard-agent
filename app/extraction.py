@@ -138,7 +138,8 @@ def fallback_extract_fields(text: str) -> dict[str, Any]:
             "subtotal_amount": subtotal,
             "tax_amount": tax,
             "total_amount": total,
-            "category": _infer_category(compact),
+            "category": _search(r"(?:消费类别|费用类别)\s*[：:]\s*([^\n]+)", compact)
+            or _infer_category(compact),
             "currency": currency.upper(),
             "payment_method": _search(r"(?:支付方式|付款方式)\s*[：:]\s*([^\n]+)", compact),
             "line_items": [{"name": item_name, "amount": total}] if item_name else [],

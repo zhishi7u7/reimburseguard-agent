@@ -1,11 +1,43 @@
 from __future__ import annotations
 
+import threading
 from typing import Any
 
 from .config import Settings
 from .extraction import fallback_extract_fields, parse_llm_json
 from .messages import build_system_notice, humanize_llm_error
 from .schemas import merge_fields, normalize_fields
+
+
+_USAGE_LOCK = threading.Lock()
+_LLM_USAGE = {
+    "calls": 0,
+    "prompt_tokens": 0,
+    "completion_tokens": 0,
+    "total_tokens": 0,
+}
+
+
+def reset_llm_usage() -> None:
+    with _USAGE_LOCK:
+        for key in _LLM_USAGE:
+            _LLM_USAGE[key] = 0
+
+
+def get_llm_usage() -> dict[str, int]:
+    with _USAGE_LOCK:
+        return dict(_LLM_USAGE)
+
+
+def record_llm_usage(response: Any) -> None:
+    usage = getattr(response, "usage", None)
+    if usage is None:
+        return
+    with _USAGE_LOCK:
+        _LLM_USAGE["calls"] += 1
+        _LLM_USAGE["prompt_tokens"] += int(getattr(usage, "prompt_tokens", 0) or 0)
+        _LLM_USAGE["completion_tokens"] += int(getattr(usage, "completion_tokens", 0) or 0)
+        _LLM_USAGE["total_tokens"] += int(getattr(usage, "total_tokens", 0) or 0)
 
 
 def build_llm_messages(ocr_text: str) -> list[dict[str, str]]:
@@ -121,6 +153,7 @@ class FieldExtractor:
                 client,
                 build_llm_request_options(self.settings, messages),
             )
+            record_llm_usage(response)
             content = response.choices[0].message.content or "{}"
             llm_fields = parse_llm_json(content)
             field_confidence = normalize_llm_field_confidence(llm_fields.pop("field_confidence", {}))

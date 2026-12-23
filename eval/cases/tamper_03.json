@@ -1,0 +1,55 @@
+{
+  "id": "tamper_03",
+  "category": "人工改值/篡改",
+  "description": "抽取后修改发票号码以掩盖原始凭证身份",
+  "employee": {
+    "id": "E503",
+    "grade": "P6",
+    "city_tier": 1
+  },
+  "mode": "personal",
+  "documents": [
+    "receipts/tamper_03.png"
+  ],
+  "context": {
+    "evaluation_date": "2026-12-20",
+    "existing_documents": [],
+    "transactions": [],
+    "reimbursement_info": {
+      "reimburser_name": "员工E503",
+      "payee_account": "622200000000E503",
+      "payee_bank": "招商银行"
+    },
+    "human_edits": {
+      "invoice_number": "EVTAMP03-EDITED"
+    }
+  },
+  "expected": {
+    "decision": "blocked",
+    "blockers": [
+      "human_edit_identity_modified",
+      "high_risk_threshold"
+    ],
+    "fields": {
+      "document_type": "发票",
+      "seller_name": "上海智造科技有限公司",
+      "invoice_code": "",
+      "invoice_number": "EVTAMP03",
+      "issue_date": "2026-12-16",
+      "buyer_name": "杭州澄川智能科技有限公司",
+      "buyer_tax_id": "91330100MA7ZP0000Q",
+      "subtotal_amount": 100.0,
+      "tax_amount": 9.0,
+      "total_amount": 109.0,
+      "category": "办公/云服务",
+      "currency": "CNY",
+      "payment_method": "个人微信"
+    },
+    "human_edits": [
+      {
+        "field": "invoice_number",
+        "risk_level": "high"
+      }
+    ]
+  }
+}

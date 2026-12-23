@@ -1,0 +1,51 @@
+{
+  "id": "over_01",
+  "category": "超限",
+  "description": "单笔 2388 元超过 2000 元上限（P7 不触发一线住宿标准）",
+  "employee": {
+    "id": "E111",
+    "grade": "P7",
+    "city_tier": 2
+  },
+  "mode": "corporate",
+  "documents": [
+    "receipts/over_01.png"
+  ],
+  "context": {
+    "evaluation_date": "2026-12-20",
+    "existing_documents": [],
+    "transactions": [
+      {
+        "id": "TX-EVAL-111",
+        "merchant": "杭城悦庭酒店管理有限公司",
+        "transaction_date": "2026-12-08",
+        "amount": 2388.0,
+        "category": "差旅住宿",
+        "cardholder": "员工E111",
+        "memo": "住宿",
+        "status": "unmatched"
+      }
+    ]
+  },
+  "expected": {
+    "decision": "blocked",
+    "blockers": [
+      "single_amount_limit"
+    ],
+    "fields": {
+      "document_type": "发票",
+      "seller_name": "杭城悦庭酒店管理有限公司",
+      "invoice_code": "",
+      "invoice_number": "EVOVER01",
+      "issue_date": "2026-12-08",
+      "buyer_name": "杭州澄川智能科技有限公司",
+      "buyer_tax_id": "91330100MA7ZP0000Q",
+      "subtotal_amount": 2252.83,
+      "tax_amount": 135.17,
+      "total_amount": 2388.0,
+      "category": "差旅住宿",
+      "currency": "CNY",
+      "payment_method": "企业卡"
+    }
+  }
+}

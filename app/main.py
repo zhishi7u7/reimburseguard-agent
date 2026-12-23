@@ -1108,6 +1108,17 @@ def create_app(
         run_policy_check_for_document(document_id)
         return storage.get_document(document_id)
 
+    @app.patch("/api/documents/{document_id}/context")
+    async def set_document_context(document_id: str, request: Request) -> dict[str, Any]:
+        try:
+            storage.get_document(document_id)
+        except KeyError as exc:
+            raise HTTPException(status_code=404, detail="Document not found") from exc
+        payload = await request.json()
+        if not isinstance(payload, dict):
+            raise HTTPException(status_code=422, detail="请求体必须是 JSON 对象")
+        return storage.update_document_context(document_id, payload)
+
     @app.get("/api/dashboard")
     def dashboard() -> dict[str, Any]:
         return build_dashboard(

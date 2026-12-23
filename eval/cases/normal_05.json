@@ -1,0 +1,49 @@
+{
+  "id": "normal_05",
+  "category": "正常",
+  "description": "二线城市 P5 住宿 900 元，未触发一线城市标准",
+  "employee": {
+    "id": "E105",
+    "grade": "P5",
+    "city_tier": 2
+  },
+  "mode": "corporate",
+  "documents": [
+    "receipts/normal_05.png"
+  ],
+  "context": {
+    "evaluation_date": "2026-12-20",
+    "existing_documents": [],
+    "transactions": [
+      {
+        "id": "TX-EVAL-105",
+        "merchant": "苏城悦居酒店有限公司",
+        "transaction_date": "2026-12-14",
+        "amount": 900.0,
+        "category": "差旅住宿",
+        "cardholder": "员工E105",
+        "memo": "差旅住宿",
+        "status": "unmatched"
+      }
+    ]
+  },
+  "expected": {
+    "decision": "pass",
+    "blockers": [],
+    "fields": {
+      "document_type": "发票",
+      "seller_name": "苏城悦居酒店有限公司",
+      "invoice_code": "",
+      "invoice_number": "EVNORM05",
+      "issue_date": "2026-12-14",
+      "buyer_name": "杭州澄川智能科技有限公司",
+      "buyer_tax_id": "91330100MA7ZP0000Q",
+      "subtotal_amount": 849.06,
+      "tax_amount": 50.94,
+      "total_amount": 900.0,
+      "category": "差旅住宿",
+      "currency": "CNY",
+      "payment_method": "企业卡"
+    }
+  }
+}
