@@ -267,6 +267,7 @@ def _result(status: str, *, policy: dict[str, Any] | None, matched: list[dict[st
         "requires_approval": bool(approvals),
         "policy_id": (policy or {}).get("id"),
         "policy_version": (policy or {}).get("version"),
+        "version": (policy or {}).get("version"),
         "policy_name": (policy or {}).get("name"),
         "policy_status": (policy or {}).get("status"),
         "evaluated_at": eval_date,

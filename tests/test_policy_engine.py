@@ -271,7 +271,9 @@ def test_policy_check_audit_contains_policy_id_version_and_clause(tmp_path):
     event = next(item for item in audit if item["event_type"] == "policy_checked")
     assert event["detail"]["policy_id"] == "policy-default-v1"
     assert event["detail"]["policy_version"] == "1.0.0"
+    assert event["detail"]["version"] == "1.0.0"
     assert any(str(clause).startswith("第 5.3 条") for clause in event["detail"]["clauses"])
+    assert event["detail"]["clause_refs"]
 
     evaluations = client.get(f"/api/documents/{created['id']}/policy-evaluations").json()
     assert evaluations[-1]["policy_id"] == "policy-default-v1"

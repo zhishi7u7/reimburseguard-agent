@@ -887,8 +887,14 @@ class Storage:
             {
                 **policy_result,
                 "policy_id": policy_result.get("policy_id"),
+                "version": policy_result.get("policy_version") or policy_result.get("version"),
                 "policy_version": policy_result.get("policy_version"),
                 "clauses": [
+                    item.get("clause_ref")
+                    for item in policy_result.get("matched_rules") or []
+                    if item.get("clause_ref")
+                ],
+                "clause_refs": [
                     item.get("clause_ref")
                     for item in policy_result.get("matched_rules") or []
                     if item.get("clause_ref")
