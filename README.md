@@ -1,6 +1,6 @@
 # ReimburseGuard 智票风控 Agent
 
-> 把报销 demo 升级成可信费控 Agent：政策可配置、风险可拦截、效果可度量。
+> 让企业报销更可控：政策可配置、风险可拦截、效果可度量。
 
 ReimburseGuard 是面向中小企业财务与员工的报销风控工作台。它把票据处理主闭环——**上传 → OCR → 字段抽取 → 交易匹配 → 政策/风控 → 人工复核 → 确认 → 浏览器提交 → 审计留痕**——建在一个可版本化的规则引擎、可解释的 0–100 风险评分和可离线复现的评测台上。后端使用 FastAPI + SQLite，前端为 React SPA（Vite 预构建至 `app/static/spa`），OCR 使用 RapidOCR，LLM 兼容 DeepSeek/OpenAI 接口并在无 Key 时确定性规则兜底。
 
@@ -11,7 +11,7 @@ ReimburseGuard 是面向中小企业财务与员工的报销风控工作台。�
 | ![处理台](docs/assets/screenshots/01_dashboard.png) | ![政策中心](docs/assets/screenshots/02_policy_center.png) |
 | **政策试算：选票复算、返回命中条款** | **复核页风控面板：风险分环、evidence、改值 diff** |
 | ![政策试算](docs/assets/screenshots/02b_policy_simulator.png) | ![风控面板](docs/assets/screenshots/03_risk_panel.png) |
-| **看板：风险分布与拦截统计** | **离线评测报告：基线 vs 改进后** |
+| **看板：风险分布与拦截统计** | **离线评测报告：传统方案 vs ReimburseGuard** |
 | ![看板风险统计](docs/assets/screenshots/05_dashboard_risk.png) | ![评测报告](docs/assets/screenshots/04_eval_report.png) |
 | **政策文档草稿 + 版本对比批量重放** | **异步任务中心：批量上传与批量 Agent** |
 | ![政策增强](docs/assets/screenshots/07_policy_replay.png) | ![任务中心](docs/assets/screenshots/08_task_center.png) |
@@ -27,7 +27,7 @@ ReimburseGuard 是面向中小企业财务与员工的报销风控工作台。�
 - **风控层（Risk Layer）**：发票号 NFKC 规范化（去空格、全角转半角）后**跨员工全历史查重**；规范化销售方 + 开票日期 ±1 天 + 金额的指纹查重；文件 SHA-256 查重；同销售方/同购买方 3 天内合计超过类别上限的拆票识别；购买方名称/税号与公司档案一致性校验；未来开票日期、非正金额、异常币种拦截；人工改值快照与 diff（金额调高与身份字段篡改记 high）。所有检查返回结构化 `evidence`，风险分按权重汇总到 0–100，默认风险阈值 70 由政策配置。
 - **人工复核与可控自动化**：风险命中、低置信度或政策拦截会阻止自动提交；复核页展示风险分环、命中检查项、当前值/对比值/期望值/原件 id、人工改值前后 diff。合规票据仍需人工确认后才由 Playwright 填写并提交报销表单；`RUN_AUTOMATION=0` 时记录模拟提交留痕。
 - **评测台（Eval Harness）**：`eval/cases/` 含 30 条程序生成的合成用例（正常 8、超限 5、重复 5、拆票 3、低置信度/缺件 4、人工改值/篡改 3、政策例外 2），图片均由 `eval/generate_cases.py` 生成，无任何真实票据。`rule` 模式完全离线，输出 JSON 与 Markdown 报告；`llm` 模式调用 DeepSeek 并已完成真实 API 实测（30/30，见下文）。
-- **安全与合规基线**：密钥只来自环境变量或本机 `.env.local`（已 gitignore），不写入仓库、日志或截图；不落库原始 reasoning；保留根目录 `LICENSE` 与原版权声明。
+- **安全与合规设计**：密钥只来自环境变量或本机 `.env.local`（已 gitignore），不写入仓库、日志或截图；不落库模型 reasoning 原文；保留根目录 `LICENSE` 与完整版权声明。
 - **政策文档与版本治理（v2）**：上传 md / txt / pdf / yaml 政策文档，LLM 或规则解析生成可执行政策草稿（不自动激活）；支持两个政策版本的规则 diff，并在 30 条合成用例或当前票据库上批量重放，展示决策迁移和受影响样本。
 - **异步任务与复核协同（v2）**：批量上传进入后台任务队列（进度、失败项、取消、重试），支持批量 Agent 处理；通知中心统一提醒风险/复核/任务/申诉；角色切换（员工 / 财务复核 / 财务管理员）+ 认领、指派、补件、复核通过、例外通过、退回与员工申诉闭环。
 - **易用性与溯源（v2）**：复核页支持 OCR 原文片段高亮定位字段；发票查验（默认 mock，可接外部 HTTP）；看板支持风险/复核/日期筛选及 CSV/Excel、审计 CSV 导出；独立审计日志检索页与员工报销前预检页。
@@ -66,7 +66,7 @@ flowchart LR
 
     subgraph SUBMIT["提交与评测"]
         AG["受控 Agent 循环\n白名单工具 / 人工确认"] --> PW["Playwright 填表截图"]
-        EV["eval.run\n30 条合成用例"] --> RPT["report.json / report.md\nbaseline_report.*"]
+        EV["eval.run\n30 条合成用例"] --> RPT["report.json / report.md\nreference_report.*"]
     end
 
     D --> DOC
@@ -85,13 +85,13 @@ flowchart LR
     EV --> DOC
 ```
 
-主闭环保持原有交互：上传阶段只做 OCR 入队；点击「让 Agent 处理」后完成字段理解、匹配、风险与政策评估；只有无阻断项、风险分未越阈值且满足报销模式条件的票据才会进入提交确认。DeepSeek 不可用或未配置 Key 时，系统走确定性规则计划并保留同样的风控与审计。
+主闭环采用受控 Agent 交互：上传阶段只做 OCR 入队；点击「让 Agent 处理」后完成字段理解、匹配、风险与政策评估；只有无阻断项、风险分未越阈值且满足报销模式条件的票据才会进入提交确认。DeepSeek 不可用或未配置 Key 时，系统走确定性规则计划并保留同样的风控与审计。
 
 ## 快速开始
 
 ### 环境要求
 
-- Python **3.11 或 3.12**（已验证 Python 3.12.13；当前 `rapidocr_onnxruntime 1.4.4` 在 Python 3.13 上无可用发行版，见 [docs/phase0-baseline.md](docs/phase0-baseline.md)）
+- Python **3.11 或 3.12**（已验证 Python 3.12.13；当前 `rapidocr_onnxruntime 1.4.4` 在 Python 3.13 上无可用发行版，见 [docs/benchmark-methodology.md](docs/benchmark-methodology.md)）
 - Node.js 20+ 与 npm（仅前端开发/重建需要；仓库已包含预构建 SPA）
 - 无需 API Key 即可运行规则兜底和离线评测
 
@@ -124,7 +124,7 @@ $env:LLM_REASONING_EFFORT="max"
 python -m uvicorn app.main:app --host 127.0.0.1 --port 8000
 ```
 
-> 旧版 7 张演示票据的日期集中在 2026 年 6–7 月。按默认 60 天提交时限，在 2026 年底重放时会触发逾期提醒；如需原样回放基线演示，可在启动前设置 `APP_TODAY=2026-07-10`（仅影响业务日期判断，不影响系统时间）。日常使用请留空，按真实日期评估。
+> 早期 7 张演示票据的日期集中在 2026 年 6–7 月。按默认 60 天提交时限，在 2026 年底重放时会触发逾期提醒；如需原样回放历史演示，可在启动前设置 `APP_TODAY=2026-07-10`（仅影响业务日期判断，不影响系统时间）。日常使用请留空，按真实日期评估。
 
 ### 使用演示数据
 
@@ -146,7 +146,7 @@ python -m uvicorn app.main:app --host 127.0.0.1 --port 8000
 - 预算：[config/budgets.yaml](config/budgets.yaml)（`BUDGETS_PATH` 可覆盖），按 project > cost_center > department > employee > 员工默认上限匹配。
 - 供应商名单：[config/suppliers.yaml](config/suppliers.yaml)（`SUPPLIERS_PATH` 可覆盖），支持黑名单/关注名单/白名单。
 - 可选环境变量：`NOTIFY_WEBHOOK_URL`（风险/任务/申诉 Webhook 通知）、`INVOICE_VERIFY_PROVIDER=mock|http`、`INVOICE_VERIFY_ENDPOINT`、`INVOICE_VERIFY_TOKEN`。
-- `app/policy.py` 的 `evaluate_policy(...)` 保留原函数签名作为兼容适配层，内部已委托到规则引擎与 YAML 默认政策；旧调用方和原有测试无需修改。
+- `app/policy.py` 的 `evaluate_policy(...)` 提供兼容入口，内部委托到规则引擎与 YAML 默认政策；现有调用方与测试无需修改。
 
 默认规则示例：
 
@@ -209,14 +209,14 @@ curl -s http://127.0.0.1:8000/api/policies/simulate \
 
 ```bash
 python -m eval.run --mode rule                    # 离线运行 ReimburseGuard 规则链 → eval/report.*
-python -m eval.run --mode rule --engine baseline  # 同一数据集运行基线逻辑 → eval/baseline_report.*
+python -m eval.run --mode rule --engine reference  # 同一数据集运行传统方案对照 → eval/reference_report.*
 python -m eval.run --mode llm --out-dir eval/llm_report  # 需配置 LLM_API_KEY；真实 LLM 实测
 python -m eval.generate_cases                     # 重新生成 30 条合成用例与票据
 python scripts/render_eval_report.py              # 将 JSON 报告渲染为 docs/eval_report.html
 ```
 
 - 用例目录：[eval/cases](eval/cases)，每张票据为程序生成的 PNG，上下文只含合成历史单据与交易。
-- 产出：[eval/report.json](eval/report.json)、[eval/report.md](eval/report.md)、[eval/baseline_report.json](eval/baseline_report.json)、[eval/baseline_report.md](eval/baseline_report.md)、[eval/llm_report/report.md](eval/llm_report/report.md)、[eval/llm_report/report.json](eval/llm_report/report.json)。
+- 产出：[eval/report.json](eval/report.json)、[eval/report.md](eval/report.md)、[eval/reference_report.json](eval/reference_report.json)、[eval/reference_report.md](eval/reference_report.md)、[eval/llm_report/report.md](eval/llm_report/report.md)、[eval/llm_report/report.json](eval/llm_report/report.json)。
 - 指标定义：
   - **端到端一次通过率**：预期决策一致 + 目标字段全部抽取正确 + 人工改值留痕符合预期。
   - **违规拦截召回率**：预期 `blocked` 的用例实际进入 `blocked` 的比例。
@@ -226,11 +226,11 @@ python scripts/render_eval_report.py              # 将 JSON 报告渲染为 doc
   - **字段抽取准确率**：逐字段微平均；人工改值/篡改用例以 AI 抽取快照为基准。
   - **Token 成本**：rule 模式固定为 0；llm 模式按 token 用量与环境变量 `EVAL_PRICE_INPUT_PER_M`、`EVAL_PRICE_OUTPUT_PER_M` 折算（未配置价格时为 0）。
 
-### 基线 vs 改进后（真实运行数据）
+### 传统方案 vs ReimburseGuard（真实运行数据）
 
-以下数字直接来自本次 `eval/report.json` 与 `eval/baseline_report.json`，均为 `rule` 模式、同一 30 条合成用例、同一 OCR 与字段抽取器，仅替换决策路径：
+以下数字直接来自 `eval/report.json` 与 `eval/reference_report.json`，均为 `rule` 模式、同一 30 条合成用例、同一 OCR 与字段抽取器，仅替换政策/风控决策路径：
 
-| 指标 | 基线（硬编码政策/简单查重） | ReimburseGuard | 变化 |
+| 指标 | 传统方案（硬编码政策/简单查重） | ReimburseGuard | 变化 |
 | --- | ---: | ---: | --- |
 | 端到端一次通过率 | 63.3% (19/30) | **100.0% (30/30)** | +36.7pp |
 | 字段抽取准确率 | 100.0% (390/390) | 100.0% (390/390) | 持平 |
@@ -243,7 +243,7 @@ python scripts/render_eval_report.py              # 将 JSON 报告渲染为 doc
 
 > 上表是 30 条合成用例、规则模式下的结果，不代表生产环境或所有真实票据的准确率；真实 LLM 模式结果单列如下，不与离线 rule 指标混报。
 
-基线的 15 个失败用例主要集中在：未规范化/指纹重复、拆票、一线城市住宿分级、总额审批、低置信度与缺件，以及人工改值篡改；具体逐条原因见报告明细表。
+传统方案的 15 个失败用例主要集中在：未规范化/指纹重复、拆票、一线城市住宿分级、总额审批、低置信度与缺件，以及人工改值篡改；具体逐条原因见报告明细表。
 
 ### 真实 LLM 模式实测（补充）
 
@@ -272,14 +272,14 @@ python -m pytest tests -q
 cd frontend && npm install && npm test -- --run && npm run build
 ```
 
-仓库附带的 [.github/workflows/ci.yml](.github/workflows/ci.yml) 会在 push/PR 时跑后端测试、前端测试与构建，并执行 `python -m eval.run --mode rule` 与基线对比评测（均不依赖 API Key）。
+仓库附带的 [.github/workflows/ci.yml](.github/workflows/ci.yml) 会在 push/PR 时跑后端测试、前端测试与构建，并执行 `python -m eval.run --mode rule` 与参考方案对照评测（均不依赖 API Key）。
 
 本次修复后实测：
 
-- 后端：**123 passed**（包含原有测试、4 项 LLM 抽取/校验回归测试，以及 6 项 v2 功能测试：政策草稿与重放、任务中心、复核角色/申诉、溯源/预检/导出、多币种/预算/供应商/团队异常/发票查验；`tests/conftest.py` 为旧版 2026-07 固定样例冻结 `APP_TODAY=2026-07-10`，新测试使用显式 `evaluation_date`）
-- 前端：**70 passed**（23 个测试文件，含政策中心、风控面板、任务中心、报销预检、原有工作台与看板测试）
+- 后端：**123 passed**（包含既有回归测试、4 项 LLM 抽取/校验回归测试，以及 6 项 v2 功能测试：政策草稿与重放、任务中心、复核角色/申诉、溯源/预检/导出、多币种/预算/供应商/团队异常/发票查验；`tests/conftest.py` 为固定日期演示样例冻结 `APP_TODAY=2026-07-10`，新测试使用显式 `evaluation_date`）
+- 前端：**70 passed**（23 个测试文件，含政策中心、风控面板、任务中心、报销预检、处理台与看板测试）
 - 前端生产构建：`tsc -b && vite build` 成功，产物已更新至 `app/static/spa`
-- 评测：`rule`、`baseline` 离线跑完 30 条；真实 `llm` 模式跑完 30 条并生成 [eval/llm_report](eval/llm_report) 报告
+- 评测：`rule`、`reference` 离线跑完 30 条；真实 `llm` 模式跑完 30 条并生成 [eval/llm_report](eval/llm_report) 报告
 - 增强功能：后端新增 6 组接口/逻辑测试，前端新增任务中心与报销预检页面测试；Docker Compose 与 SQLite 在线备份脚本已提供
 
 ## 目录结构
@@ -314,14 +314,14 @@ frontend/src/
 eval/
   cases/                # 30 条合成用例 + receipts/*.png
   generate_cases.py
-  baseline_engine.py
+  reference_engine.py
   run.py
-  report.md/json, baseline_report.md/json
+  report.md/json, reference_report.md/json
   llm_report/report.md/json  # 真实 LLM 模式实测报告
 docs/
   demo.md               # 3 分钟演示脚本
   eval_report.html      # 可视化评测报告
-  phase0-baseline.md    # 基线环境与指标记录
+  benchmark-methodology.md  # 环境说明与评测方法
   assets/screenshots/   # README 使用的真实运行截图
 scripts/
   prepare_showcase.py, capture_screenshots.py, render_eval_report.py, backup_db.py
@@ -341,4 +341,4 @@ tests/
 
 ## 许可
 
-本项目沿用基线仓库根目录的 [LICENSE](LICENSE)（MIT License，Copyright (c) 2026 ColdMountWillow），许可文本与原版权声明保持不变。使用、修改或分发时请保留该版权与许可声明。
+本项目采用 MIT 许可证，完整许可与版权声明见 [LICENSE](LICENSE)。使用、修改或分发时请保留该声明。

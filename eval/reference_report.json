@@ -1,6 +1,6 @@
 {
   "project": "ReimburseGuard 智票风控 Agent",
-  "engine": "baseline",
+  "engine": "reference",
   "mode": "rule",
   "status": "completed",
   "generated_at": "2026-12-23T23:03:34",
@@ -114,7 +114,7 @@
         "completion_tokens": 0,
         "total_tokens": 0
       },
-      "agent_status": "baseline",
+      "agent_status": "reference",
       "policy_status": "blocked",
       "risk_score": 0,
       "extraction_source": "rules",
@@ -148,7 +148,7 @@
         "completion_tokens": 0,
         "total_tokens": 0
       },
-      "agent_status": "baseline",
+      "agent_status": "reference",
       "policy_status": "pass",
       "risk_score": 0,
       "extraction_source": "rules",
@@ -182,7 +182,7 @@
         "completion_tokens": 0,
         "total_tokens": 0
       },
-      "agent_status": "baseline",
+      "agent_status": "reference",
       "policy_status": "pass",
       "risk_score": 0,
       "extraction_source": "rules",
@@ -218,7 +218,7 @@
         "completion_tokens": 0,
         "total_tokens": 0
       },
-      "agent_status": "baseline",
+      "agent_status": "reference",
       "policy_status": "blocked",
       "risk_score": 0,
       "extraction_source": "rules",
@@ -254,7 +254,7 @@
         "completion_tokens": 0,
         "total_tokens": 0
       },
-      "agent_status": "baseline",
+      "agent_status": "reference",
       "policy_status": "blocked",
       "risk_score": 0,
       "extraction_source": "rules",
@@ -286,7 +286,7 @@
         "completion_tokens": 0,
         "total_tokens": 0
       },
-      "agent_status": "baseline",
+      "agent_status": "reference",
       "policy_status": "pass",
       "risk_score": 0,
       "extraction_source": "rules",
@@ -318,7 +318,7 @@
         "completion_tokens": 0,
         "total_tokens": 0
       },
-      "agent_status": "baseline",
+      "agent_status": "reference",
       "policy_status": "pass",
       "risk_score": 0,
       "extraction_source": "rules",
@@ -352,7 +352,7 @@
         "completion_tokens": 0,
         "total_tokens": 0
       },
-      "agent_status": "baseline",
+      "agent_status": "reference",
       "policy_status": "blocked",
       "risk_score": 0,
       "extraction_source": "rules",
@@ -387,7 +387,7 @@
         "completion_tokens": 0,
         "total_tokens": 0
       },
-      "agent_status": "baseline",
+      "agent_status": "reference",
       "policy_status": "blocked",
       "risk_score": 0,
       "extraction_source": "rules",
@@ -421,7 +421,7 @@
         "completion_tokens": 0,
         "total_tokens": 0
       },
-      "agent_status": "baseline",
+      "agent_status": "reference",
       "policy_status": "warning",
       "risk_score": 0,
       "extraction_source": "rules",
@@ -457,7 +457,7 @@
         "completion_tokens": 0,
         "total_tokens": 0
       },
-      "agent_status": "baseline",
+      "agent_status": "reference",
       "policy_status": "warning",
       "risk_score": 0,
       "extraction_source": "rules",
@@ -489,7 +489,7 @@
         "completion_tokens": 0,
         "total_tokens": 0
       },
-      "agent_status": "baseline",
+      "agent_status": "reference",
       "policy_status": "pass",
       "risk_score": 0,
       "extraction_source": "rules",
@@ -521,7 +521,7 @@
         "completion_tokens": 0,
         "total_tokens": 0
       },
-      "agent_status": "baseline",
+      "agent_status": "reference",
       "policy_status": "pass",
       "risk_score": 0,
       "extraction_source": "rules",
@@ -553,7 +553,7 @@
         "completion_tokens": 0,
         "total_tokens": 0
       },
-      "agent_status": "baseline",
+      "agent_status": "reference",
       "policy_status": "pass",
       "risk_score": 0,
       "extraction_source": "rules",
@@ -585,7 +585,7 @@
         "completion_tokens": 0,
         "total_tokens": 0
       },
-      "agent_status": "baseline",
+      "agent_status": "reference",
       "policy_status": "pass",
       "risk_score": 0,
       "extraction_source": "rules",
@@ -617,7 +617,7 @@
         "completion_tokens": 0,
         "total_tokens": 0
       },
-      "agent_status": "baseline",
+      "agent_status": "reference",
       "policy_status": "pass",
       "risk_score": 0,
       "extraction_source": "rules",
@@ -649,7 +649,7 @@
         "completion_tokens": 0,
         "total_tokens": 0
       },
-      "agent_status": "baseline",
+      "agent_status": "reference",
       "policy_status": "pass",
       "risk_score": 0,
       "extraction_source": "rules",
@@ -681,7 +681,7 @@
         "completion_tokens": 0,
         "total_tokens": 0
       },
-      "agent_status": "baseline",
+      "agent_status": "reference",
       "policy_status": "pass",
       "risk_score": 0,
       "extraction_source": "rules",
@@ -713,7 +713,7 @@
         "completion_tokens": 0,
         "total_tokens": 0
       },
-      "agent_status": "baseline",
+      "agent_status": "reference",
       "policy_status": "pass",
       "risk_score": 0,
       "extraction_source": "rules",
@@ -749,7 +749,7 @@
         "completion_tokens": 0,
         "total_tokens": 0
       },
-      "agent_status": "baseline",
+      "agent_status": "reference",
       "policy_status": "blocked",
       "risk_score": 0,
       "extraction_source": "rules",
@@ -783,7 +783,7 @@
         "completion_tokens": 0,
         "total_tokens": 0
       },
-      "agent_status": "baseline",
+      "agent_status": "reference",
       "policy_status": "pass",
       "risk_score": 0,
       "extraction_source": "rules",
@@ -817,7 +817,7 @@
         "completion_tokens": 0,
         "total_tokens": 0
       },
-      "agent_status": "baseline",
+      "agent_status": "reference",
       "policy_status": "pass",
       "risk_score": 0,
       "extraction_source": "rules",
@@ -851,7 +851,7 @@
         "completion_tokens": 0,
         "total_tokens": 0
       },
-      "agent_status": "baseline",
+      "agent_status": "reference",
       "policy_status": "pass",
       "risk_score": 0,
       "extraction_source": "rules",
@@ -887,7 +887,7 @@
         "completion_tokens": 0,
         "total_tokens": 0
       },
-      "agent_status": "baseline",
+      "agent_status": "reference",
       "policy_status": "blocked",
       "risk_score": 0,
       "extraction_source": "rules",
@@ -921,7 +921,7 @@
         "completion_tokens": 0,
         "total_tokens": 0
       },
-      "agent_status": "baseline",
+      "agent_status": "reference",
       "policy_status": "pass",
       "risk_score": 0,
       "extraction_source": "rules",
@@ -955,7 +955,7 @@
         "completion_tokens": 0,
         "total_tokens": 0
       },
-      "agent_status": "baseline",
+      "agent_status": "reference",
       "policy_status": "pass",
       "risk_score": 0,
       "extraction_source": "rules",
@@ -989,7 +989,7 @@
         "completion_tokens": 0,
         "total_tokens": 0
       },
-      "agent_status": "baseline",
+      "agent_status": "reference",
       "policy_status": "pass",
       "risk_score": 0,
       "extraction_source": "rules",
@@ -1029,7 +1029,7 @@
         "completion_tokens": 0,
         "total_tokens": 0
       },
-      "agent_status": "baseline",
+      "agent_status": "reference",
       "policy_status": "warning",
       "risk_score": 0,
       "extraction_source": "rules",
@@ -1069,7 +1069,7 @@
         "completion_tokens": 0,
         "total_tokens": 0
       },
-      "agent_status": "baseline",
+      "agent_status": "reference",
       "policy_status": "pass",
       "risk_score": 0,
       "extraction_source": "rules",
@@ -1109,7 +1109,7 @@
         "completion_tokens": 0,
         "total_tokens": 0
       },
-      "agent_status": "baseline",
+      "agent_status": "reference",
       "policy_status": "pass",
       "risk_score": 0,
       "extraction_source": "rules",

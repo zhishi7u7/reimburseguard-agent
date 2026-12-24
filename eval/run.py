@@ -22,14 +22,14 @@ from app.ocr import extract_text_from_file
 from app.extraction import fallback_extract_fields
 from app.schemas import normalize_fields, parse_number
 from app.validation import validate_invoice_fields
-from eval.baseline_engine import evaluate_baseline_case
+from eval.reference_engine import evaluate_reference_case
 
 
 ROOT = Path(__file__).resolve().parent
 DEFAULT_CASES_DIR = ROOT / "cases"
 OUTPUT_NAMES = {
     "reimburseguard": ("report.json", "report.md"),
-    "baseline": ("baseline_report.json", "baseline_report.md"),
+    "reference": ("reference_report.json", "reference_report.md"),
 }
 
 
@@ -221,7 +221,7 @@ def run_improved_case(case: dict[str, Any], cases_dir: Path, mode: str) -> dict[
         final_response = client.get(f"/api/documents/{document_id}")
         document = final_response.json()
         extraction_snapshot = document.get("ai_fields_snapshot") or {}
-        # The baseline/improved field-accuracy ground truth is the AI extraction
+        # The comparison/ReimburseGuard field-accuracy ground truth is the AI extraction
         # before any simulated human edit.
         if not extraction_snapshot:
             extraction_snapshot = document.get("fields") or {}
@@ -267,7 +267,7 @@ def run_improved_case(case: dict[str, Any], cases_dir: Path, mode: str) -> dict[
     }
 
 
-def run_baseline_case(case: dict[str, Any], cases_dir: Path) -> dict[str, Any]:
+def run_reference_case(case: dict[str, Any], cases_dir: Path) -> dict[str, Any]:
     started = time.perf_counter()
     context = dict(case.get("context") or {})
     document_path = cases_dir / case["documents"][0]
@@ -282,24 +282,24 @@ def run_baseline_case(case: dict[str, Any], cases_dir: Path) -> dict[str, Any]:
         ocr_text=ocr.get("text") or "",
         source="rules",
     )
-    baseline = evaluate_baseline_case(case, fields, sha, intelligence.get("field_confidence") or {})
+    reference = evaluate_reference_case(case, fields, sha, intelligence.get("field_confidence") or {})
     latency_ms = round((time.perf_counter() - started) * 1000, 1)
     fields_report = compare_fields((case.get("expected") or {}).get("fields") or {}, fields)
     expected = case.get("expected") or {}
     expected_blockers = list(expected.get("blockers") or [])
-    blockers_ok = all(key in baseline["hit_keys"] for key in expected_blockers)
+    blockers_ok = all(key in reference["hit_keys"] for key in expected_blockers)
     edits_ok = not (expected.get("human_edits") or [])
-    decision_ok = baseline["decision"] == expected.get("decision")
+    decision_ok = reference["decision"] == expected.get("decision")
     e2e_success = bool(decision_ok and edits_ok and fields_report["accuracy"] == 1.0)
     return {
         "id": case["id"],
         "category": case.get("category") or "",
         "description": case.get("description") or "",
         "expected_decision": expected.get("decision"),
-        "actual_decision": baseline["decision"],
+        "actual_decision": reference["decision"],
         "decision_match": decision_ok,
         "expected_blockers": expected_blockers,
-        "actual_hit_keys": baseline["hit_keys"],
+        "actual_hit_keys": reference["hit_keys"],
         "blockers_ok": blockers_ok,
         "expected_human_edits": expected.get("human_edits") or [],
         "actual_human_edits": [],
@@ -309,11 +309,11 @@ def run_baseline_case(case: dict[str, Any], cases_dir: Path) -> dict[str, Any]:
         "field_accuracy": fields_report["accuracy"],
         "field_mismatches": fields_report["mismatches"],
         "e2e_success": e2e_success,
-        "human_interventions": 0 if baseline["decision"] == "blocked" else 1,
+        "human_interventions": 0 if reference["decision"] == "blocked" else 1,
         "latency_ms": latency_ms,
         "tokens": {"calls": 0, "prompt_tokens": 0, "completion_tokens": 0, "total_tokens": 0},
-        "agent_status": "baseline",
-        "policy_status": baseline["policy"]["status"],
+        "agent_status": "reference",
+        "policy_status": reference["policy"]["status"],
         "risk_score": 0,
         "extraction_source": "rules",
         "error": "",
@@ -371,11 +371,11 @@ def summarize(results: list[dict[str, Any]], *, price_input: float = 0.0, price_
 def render_markdown(report: dict[str, Any]) -> str:
     metrics = report["metrics"]
     lines = [
-        f"# ReimburseGuard 评测报告（{report['engine']} / {report['mode']}）",
+        f"# ReimburseGuard 评测报告（{ '传统方案对照' if report['engine'] == 'reference' else '智能风控方案' } / {report['mode']}）",
         "",
         f"- 生成时间：{report['generated_at']}",
         f"- 数据集：{report['dataset']['total_cases']} 条合成用例（全部为程序生成虚拟票据）",
-        f"- 运行方式：`python -m eval.run --mode {report['mode']}`" + ("（基线引擎）" if report["engine"] == "baseline" else ""),
+        f"- 运行方式：`python -m eval.run --mode {report['mode']}`" + ("（传统硬编码方案对照）" if report["engine"] == "reference" else ""),
         f"- 业务评估日期：{report['dataset']['evaluation_date']}",
         "",
         "## 核心指标",
@@ -434,7 +434,7 @@ def render_markdown(report: dict[str, Any]) -> str:
         "- `llm` 模式仅在配置 `LLM_API_KEY` 时运行；未配置时如实标记为未运行，不写入伪造指标。",
         "- 端到端一次通过要求预期决策一致、目标字段全部抽取正确、人工改值留痕符合预期；`blockers_ok` 表示预期规则键是否出现在命中键中，单独保留在逐用例 JSON 中。",
         "- 字段抽取准确率只统计每条用例 `expected.fields` 中的目标字段；人工改值/篡改用例以 AI 抽取快照作为比较基准。",
-        "- 基线引擎复现导入基线的硬编码政策与查重逻辑，仅用于生成对比列，不参与线上处理。",
+        "- 参考对照引擎模拟传统硬编码政策与简单查重逻辑，仅用于生成对照列，不参与线上处理。",
         "",
     ]
     return "\n".join(lines)
@@ -467,7 +467,7 @@ def build_report(results: list[dict[str, Any]], *, engine: str, mode: str, datas
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="ReimburseGuard 评测台")
     parser.add_argument("--mode", choices=["rule", "llm"], default="rule")
-    parser.add_argument("--engine", choices=["reimburseguard", "baseline"], default="reimburseguard")
+    parser.add_argument("--engine", choices=["reimburseguard", "reference"], default="reimburseguard")
     parser.add_argument("--cases", default=str(DEFAULT_CASES_DIR))
     parser.add_argument("--out-dir", default=str(ROOT))
     args = parser.parse_args(argv)
@@ -476,8 +476,8 @@ def main(argv: list[str] | None = None) -> int:
     if args.mode == "llm" and not settings.llm_api_key:
         print("LLM 模式未运行：未配置 LLM_API_KEY。rule 模式可完全离线运行。", file=sys.stderr)
         return 2
-    if args.mode == "llm" and args.engine == "baseline":
-        print("基线引擎不支持 llm 模式。", file=sys.stderr)
+    if args.mode == "llm" and args.engine == "reference":
+        print("传统参考方案不支持 llm 模式。", file=sys.stderr)
         return 2
 
     cases_dir = Path(args.cases).resolve()
@@ -489,8 +489,8 @@ def main(argv: list[str] | None = None) -> int:
     price_output = float(os.getenv("EVAL_PRICE_OUTPUT_PER_M", "0") or 0)
     results: list[dict[str, Any]] = []
     for case in cases:
-        if args.engine == "baseline":
-            result = run_baseline_case(case, cases_dir)
+        if args.engine == "reference":
+            result = run_reference_case(case, cases_dir)
         else:
             result = run_improved_case(case, cases_dir, args.mode)
         results.append(result)

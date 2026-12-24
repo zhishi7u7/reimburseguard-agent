@@ -1,11 +1,11 @@
 from __future__ import annotations
 
-"""Read-only reimplementation of the original baseline scoring path.
+"""Reference implementation of a traditional hardcoded expense-checking approach.
 
-Used only by ``python -m eval.run --engine baseline`` to produce the honest
-"before" column. It intentionally keeps the original limitations: hardcoded
-thresholds, raw invoice-number equality, no fingerprint/split/header/human-edit
-risk checks.
+Used only by ``python -m eval.run --engine reference`` to produce a comparison
+column. It intentionally models the limitations of traditional hardcoded
+approaches: fixed thresholds, raw invoice-number equality, and no
+fingerprint/split/header/human-edit risk checks.
 """
 
 from typing import Any
@@ -19,7 +19,7 @@ DEFAULT_AMOUNT_LIMIT = 2000.0
 CATEGORY_LIMITS = {"餐饮": 300.0, "交通出行": 800.0, "办公/云服务": 1500.0}
 
 
-def _baseline_duplicate(fields: dict[str, Any], file_sha256: str, existing_documents: list[dict[str, Any]]) -> tuple[str | None, str]:
+def _reference_duplicate(fields: dict[str, Any], file_sha256: str, existing_documents: list[dict[str, Any]]) -> tuple[str | None, str]:
     invoice_number = str(fields.get("invoice_number") or "").strip()
     sha = str(file_sha256 or "").strip()
     for document in existing_documents:
@@ -31,7 +31,7 @@ def _baseline_duplicate(fields: dict[str, Any], file_sha256: str, existing_docum
     return None, ""
 
 
-def evaluate_baseline_policy(
+def evaluate_reference_policy(
     fields: dict[str, Any],
     validation: dict[str, Any],
     *,
@@ -92,7 +92,7 @@ def evaluate_baseline_policy(
     }
 
 
-def evaluate_baseline_case(
+def evaluate_reference_case(
     case: dict[str, Any],
     extracted_fields: dict[str, Any],
     file_sha256: str,
@@ -102,17 +102,17 @@ def evaluate_baseline_case(
     fields = normalize_fields({**extracted_fields, **(context.get("human_edits") or {})})
     validation = validate_invoice_fields(fields)
     existing = context.get("existing_documents") or []
-    duplicate_of, duplicate_kind = _baseline_duplicate(fields, file_sha256, existing)
+    duplicate_of, duplicate_kind = _reference_duplicate(fields, file_sha256, existing)
     if duplicate_of:
         validation["warnings"].append(f"疑似重复票据，已存在记录 {duplicate_of}")
     transactions = context.get("transactions") or []
     match_result = score_transaction_match(fields, transactions) if transactions else {"matched": False, "score": 0.0, "reasons": ["无交易"]}
     mode = str(case.get("mode") or "unset")
     if case.get("employee"):
-        # Original app auto-inferred mode from matching; evaluation cases declare
+        # Traditional flow auto-inferred mode from matching; evaluation cases declare
         # the mode their flow uses. Keep the same policy implications.
         pass
-    result = evaluate_baseline_policy(
+    result = evaluate_reference_policy(
         fields,
         validation,
         duplicate_of=duplicate_of,

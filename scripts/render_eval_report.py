@@ -1,4 +1,4 @@
-"""Render eval/report.json and baseline_report.json into a standalone HTML report."""
+"""Render eval/report.json and reference_report.json into a standalone HTML report."""
 
 from __future__ import annotations
 
@@ -15,18 +15,18 @@ def pct(value: float) -> str:
 
 def main() -> None:
     report = json.loads((ROOT / "eval" / "report.json").read_text(encoding="utf-8"))
-    baseline = json.loads((ROOT / "eval" / "baseline_report.json").read_text(encoding="utf-8"))
+    reference = json.loads((ROOT / "eval" / "reference_report.json").read_text(encoding="utf-8"))
     improved = report["metrics"]
-    base = baseline["metrics"]
+    ref = reference["metrics"]
     comparison = [
-        ("端到端一次通过率", pct(base["e2e_pass_rate"]), pct(improved["e2e_pass_rate"]), "决策 + 字段 + 改值留痕"),
-        ("违规拦截召回率", pct(base["violation_interception_recall"]), pct(improved["violation_interception_recall"]), "预期拦截用例实际拦截"),
-        ("风险转人工召回率", pct(base["risk_review_recall"]), pct(improved["risk_review_recall"]), "预期拦截/复核用例均未直接放行"),
-        ("字段抽取准确率", pct(base["field_extraction_accuracy"]), pct(improved["field_extraction_accuracy"]), "逐字段微平均"),
-        ("误报率", pct(base["false_positive_rate"]), pct(improved["false_positive_rate"]), "合规票据被误拦/误转人工"),
-        ("平均耗时", f"{base['avg_latency_ms']:.1f} ms", f"{improved['avg_latency_ms']:.1f} ms", "单用例完整链路"),
-        ("平均人工介入", f"{base['avg_human_interventions']:.2f} 次", f"{improved['avg_human_interventions']:.2f} 次", "放行/复核确认次数"),
-        ("Token 成本", f"¥{base['token_cost']:.4f}", f"¥{improved['token_cost']:.4f}", "rule 模式离线；llm 实测见 README"),
+        ("端到端一次通过率", pct(ref["e2e_pass_rate"]), pct(improved["e2e_pass_rate"]), "决策 + 字段 + 改值留痕"),
+        ("违规拦截召回率", pct(ref["violation_interception_recall"]), pct(improved["violation_interception_recall"]), "预期拦截用例实际拦截"),
+        ("风险转人工召回率", pct(ref["risk_review_recall"]), pct(improved["risk_review_recall"]), "预期拦截/复核用例均未直接放行"),
+        ("字段抽取准确率", pct(ref["field_extraction_accuracy"]), pct(improved["field_extraction_accuracy"]), "逐字段微平均"),
+        ("误报率", pct(ref["false_positive_rate"]), pct(improved["false_positive_rate"]), "合规票据被误拦/误转人工"),
+        ("平均耗时", f"{ref['avg_latency_ms']:.1f} ms", f"{improved['avg_latency_ms']:.1f} ms", "单用例完整链路"),
+        ("平均人工介入", f"{ref['avg_human_interventions']:.2f} 次", f"{improved['avg_human_interventions']:.2f} 次", "放行/复核确认次数"),
+        ("Token 成本", f"¥{ref['token_cost']:.4f}", f"¥{improved['token_cost']:.4f}", "rule 模式离线；llm 实测见 README"),
     ]
     rows = "\n".join(
         f"<tr><td>{name}</td><td class='before'>{before}</td><td class='after'>{after}</td><td class='note'>{note}</td></tr>"
@@ -96,22 +96,22 @@ def main() -> None:
   <div class="top">
     <div><p class="eyebrow">ReimburseGuard · Offline Evaluation Harness</p>
       <h1>智票风控 Agent 评测报告</h1>
-      <p class="sub">30 条合成用例 · rule 模式离线运行 · 对比基线硬编码政策 · 生成于 {report['generated_at'][:19].replace('T', ' ')}</p></div>
+      <p class="sub">30 条合成用例 · rule 模式离线运行 · 对比传统硬编码方案 · 生成于 {report['generated_at'][:19].replace('T', ' ')}</p></div>
     <div class="stamp">真实运行数据 · 无编造指标</div>
   </div>
   <div class="cards">
-    <div class="card"><small>端到端一次通过率</small><strong>{pct(improved['e2e_pass_rate'])}</strong><span>{improved['e2e_passed']}/{improved['total_cases']} 用例 · 基线 {pct(base['e2e_pass_rate'])}</span></div>
-    <div class="card"><small>违规拦截召回率</small><strong>{pct(improved['violation_interception_recall'])}</strong><span>{improved['violation_caught']}/{improved['violation_cases']} 违规 · 基线 {pct(base['violation_interception_recall'])}</span></div>
-    <div class="card warn"><small>误报率</small><strong>{pct(improved['false_positive_rate'])}</strong><span>{improved['false_positives']}/{improved['pass_cases']} 合规票据 · 基线 {pct(base['false_positive_rate'])}</span></div>
-    <div class="card"><small>字段抽取准确率</small><strong>{pct(improved['field_extraction_accuracy'])}</strong><span>{improved['field_correct']}/{improved['field_total']} 字段 · 基线 {pct(base['field_extraction_accuracy'])}</span></div>
+    <div class="card"><small>端到端一次通过率</small><strong>{pct(improved['e2e_pass_rate'])}</strong><span>{improved['e2e_passed']}/{improved['total_cases']} 用例 · 传统方案 {pct(ref['e2e_pass_rate'])}</span></div>
+    <div class="card"><small>违规拦截召回率</small><strong>{pct(improved['violation_interception_recall'])}</strong><span>{improved['violation_caught']}/{improved['violation_cases']} 违规 · 传统方案 {pct(ref['violation_interception_recall'])}</span></div>
+    <div class="card warn"><small>误报率</small><strong>{pct(improved['false_positive_rate'])}</strong><span>{improved['false_positives']}/{improved['pass_cases']} 合规票据 · 传统方案 {pct(ref['false_positive_rate'])}</span></div>
+    <div class="card"><small>字段抽取准确率</small><strong>{pct(improved['field_extraction_accuracy'])}</strong><span>{improved['field_correct']}/{improved['field_total']} 字段 · 传统方案 {pct(ref['field_extraction_accuracy'])}</span></div>
   </div>
   <div class="grid">
     <div class="panel">
-      <h2>基线 vs 改进后</h2>
+      <h2>传统方案 vs ReimburseGuard</h2>
       <p class="desc">同一份 30 条合成数据集、同一套 OCR 与规则抽取，只替换政策/风控决策路径。</p>
-      <table><thead><tr><th>指标</th><th>基线</th><th>ReimburseGuard</th><th>口径</th></tr></thead><tbody>{rows}</tbody></table>
+      <table><thead><tr><th>指标</th><th>传统方案</th><th>ReimburseGuard</th><th>口径</th></tr></thead><tbody>{rows}</tbody></table>
       <div class="split">
-        <div class="mini"><small>平均风险转人工召回</small><strong>{pct(improved['risk_review_recall'])}</strong><small>基线 {pct(base['risk_review_recall'])}</small></div>
+        <div class="mini"><small>平均风险转人工召回</small><strong>{pct(improved['risk_review_recall'])}</strong><small>传统方案 {pct(ref['risk_review_recall'])}</small></div>
         <div class="mini"><small>Token 用量</small><strong>{improved['total_tokens']}</strong><small>rule 模式不调用大模型；llm 实测见 README</small></div>
       </div>
     </div>
@@ -128,7 +128,7 @@ def main() -> None:
     <table><thead><tr><th>用例</th><th>类别</th><th>预期</th><th>实际</th><th>结论</th><th>字段</th><th>命中 rule_key</th></tr></thead>
     <tbody>{''.join(cases_rows[:12])}</tbody></table>
   </div>
-  <div class="foot"><span>数据来源：eval/report.json · eval/baseline_report.json</span><span>ReimburseGuard 智票风控 Agent</span></div>
+  <div class="foot"><span>数据来源：eval/report.json · eval/reference_report.json</span><span>ReimburseGuard 智票风控 Agent</span></div>
 </div></body></html>"""
     output = ROOT / "docs" / "eval_report.html"
     output.write_text(html, encoding="utf-8")

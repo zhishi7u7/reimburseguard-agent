@@ -22,8 +22,8 @@ jobs:
         run: python -m pytest tests -q
       - name: Run offline rule-mode evaluation
         run: python -m eval.run --mode rule
-      - name: Run baseline comparison evaluation
-        run: python -m eval.run --mode rule --engine baseline
+      - name: Run reference comparison evaluation
+        run: python -m eval.run --mode rule --engine reference
       - name: Upload evaluation reports
         uses: actions/upload-artifact@v4
         with:
@@ -31,8 +31,8 @@ jobs:
           path: |
             eval/report.json
             eval/report.md
-            eval/baseline_report.json
-            eval/baseline_report.md
+            eval/reference_report.json
+            eval/reference_report.md
 
   frontend:
     runs-on: ubuntu-latest
