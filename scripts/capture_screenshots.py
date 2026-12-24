@@ -40,7 +40,7 @@ def main() -> None:
 
         page.get_by_role("button", name="查看更多数据").click()
         page.get_by_role("heading", name="风险分布").wait_for()
-        page.locator(".metric-grid").scroll_into_view_if_needed()
+        page.locator("section.metric-grid").first.scroll_into_view_if_needed()
         page.evaluate("window.scrollBy(0, -90)")
         page.wait_for_timeout(400)
         page.screenshot(path=str(OUT / "01b_dashboard_metrics.png"))

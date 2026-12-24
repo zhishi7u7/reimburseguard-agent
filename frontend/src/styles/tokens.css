@@ -1,55 +1,106 @@
 :root {
-  --bg: #faf9f5;
-  --ink: #25231f;
-  --muted: #716d66;
-  --subtle: #918b82;
-  --line: #e7e0d6;
-  --line-strong: #d5c9bb;
-  --panel: #ffffff;
-  --surface: #fffdf8;
-  --surface-raised: #ffffff;
-  --surface-tint: #fff3eb;
-  --primary: #cc785c;
-  --primary-dark: #9f563f;
-  --accent: #27816f;
-  --danger: #b9463d;
-  --warn: #9b6b17;
-  --info: #4f6f8d;
-  --pass-bg: #e9f6ef;
-  --pass-ink: #116d58;
-  --warn-bg: #fff3d9;
-  --blocked-bg: #ffe7e1;
-  --info-bg: #edf4f8;
-  --agent-idle: #718096;
-  --agent-thinking: #cc785c;
-  --agent-acting: #27816f;
-  --agent-blocked: #b87818;
-  --agent-done: #116d58;
-  --agent-failed: #b9463d;
-  --shadow: 0 22px 50px rgba(53, 44, 35, 0.12);
-  --shadow-soft: 0 12px 30px rgba(53, 44, 35, 0.08);
-  --shadow-line: 0 1px 0 rgba(53, 44, 35, 0.05);
-  --radius: 14px;
-  --radius-sm: 10px;
+  /* StyleKit · Liquid Glass palette */
+  --color-paper: #f3f2ed;
+  --color-ink: #202929;
+  --color-glass-scene: #25414a;
+  --color-glass-mist: #e4efeb;
+  --color-glass-glint: #ffffff;
+  --color-focus: #557b79;
+  --surface-paper-canvas: #f3f2ed;
+  --surface-clear-glass: rgba(255, 255, 255, 0.12);
+  --surface-tinted-glass: rgba(239, 245, 242, 0.86);
+  --surface-solid-content: #fcfcfa;
+
+  /* Legacy semantic aliases mapped onto the liquid-glass system */
+  --bg: var(--color-paper);
+  --ink: var(--color-ink);
+  --muted: #5f6d6b;
+  --subtle: #7c8986;
+  --line: rgba(32, 41, 41, 0.11);
+  --line-strong: rgba(32, 41, 41, 0.2);
+  --panel: var(--surface-solid-content);
+  --surface: var(--surface-solid-content);
+  --surface-raised: var(--surface-solid-content);
+  --surface-tint: rgba(228, 239, 235, 0.64);
+  --primary: #25414a;
+  --primary-dark: #1b3239;
+  --accent: #557b79;
+  --danger: #9b4338;
+  --warn: #7f5e1f;
+  --info: #3d5e6c;
+  --pass-bg: #e4efeb;
+  --pass-ink: #25414a;
+  --warn-bg: #f6ecd7;
+  --blocked-bg: #f6e3df;
+  --info-bg: #e5eef0;
+  --agent-idle: #6f7d7b;
+  --agent-thinking: #557b79;
+  --agent-acting: #25414a;
+  --agent-blocked: #8a6a2f;
+  --agent-done: #2e6b5b;
+  --agent-failed: #9b4338;
+
+  /* Elevation */
+  --shadow: 0 16px 40px rgba(19, 37, 41, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.78);
+  --shadow-soft: 0 8px 24px rgba(19, 37, 41, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.72);
+  --shadow-line: 0 8px 24px rgba(19, 37, 41, 0.06);
+
+  /* Shape */
+  --radius: 24px;
+  --radius-sm: 16px;
+  --radius-buttons-and-navigation: 999px;
+  --radius-search-and-segmented-controls: 999px;
+  --radius-cards: 24px;
+  --radius-menus-and-sheets: 28px;
   --space-1: 4px;
   --space-2: 8px;
   --space-3: 12px;
   --space-4: 16px;
-  --space-5: 20px;
-  --space-6: 28px;
+  --space-5: 24px;
+  --space-6: 32px;
+
+  /* Typography */
+  --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, "PingFang SC", "Microsoft YaHei", sans-serif;
   --font-xs: 12px;
-  --font-sm: 13px;
-  --font-md: 15px;
-  --font-lg: 18px;
-  --font-xl: 30px;
-  --line-tight: 1.25;
+  --font-sm: 14px;
+  --font-md: 16px;
+  --font-lg: 20px;
+  --font-xl: 40px;
+  --text-display: 56px;
+  --leading-display: 1.05;
+  --tracking-display: -0.045em;
+  --text-heading-lg: 40px;
+  --leading-heading-lg: 1.12;
+  --tracking-heading-lg: -0.035em;
+  --text-heading: 28px;
+  --leading-heading: 1.2;
+  --text-subheading: 20px;
+  --leading-subheading: 1.35;
+  --text-body-lg: 16px;
+  --leading-body-lg: 1.55;
+  --text-body: 14px;
+  --leading-body: 1.5;
+  --text-label: 12px;
+  --leading-label: 1.35;
+  --tracking-label: 0.025em;
+  --font-weight-regular: 400;
+  --font-weight-medium: 500;
+  --font-weight-semibold: 600;
+  --line-tight: 1.18;
   --line-normal: 1.55;
   --speed: 160ms;
+  --speed-press: 110ms;
+  --speed-settle: 420ms;
+  --spring: cubic-bezier(0.22, 1.35, 0.36, 1);
+  --page-max-width: 1120px;
+  --section-gap: 88px;
+  --card-padding: 24px;
+  --element-gap: 16px;
 }
 
 @keyframes agent-pulse {
-  0%, 100% { box-shadow: 0 0 0 0 rgba(11, 116, 222, 0.22); }
-  50% { box-shadow: 0 0 0 7px rgba(11, 116, 222, 0); }
+  0%, 100% { box-shadow: 0 0 0 0 rgba(85, 123, 121, 0.22); }
+  50% { box-shadow: 0 0 0 7px rgba(85, 123, 121, 0); }
 }
 
 @keyframes agent-breathe {
