@@ -1,0 +1,1205 @@
+{
+  "project": "ReimburseGuard 智票风控 Agent",
+  "engine": "reimburseguard",
+  "mode": "llm",
+  "status": "completed",
+  "generated_at": "2026-12-24T12:14:25",
+  "environment": {
+    "python": "3.12.13",
+    "platform": "macOS-15.6.1-arm64-arm-64bit",
+    "llm_configured": true
+  },
+  "dataset": {
+    "path": "/Users/wangshuai/Downloads/DS 工作区/智票风控 agent/eval/cases",
+    "total_cases": 30,
+    "categories": {
+      "重复": 5,
+      "政策例外": 2,
+      "低置信度/缺件": 4,
+      "正常": 8,
+      "超限": 5,
+      "拆票": 3,
+      "人工改值/篡改": 3
+    },
+    "evaluation_date": "2026-12-20"
+  },
+  "metrics": {
+    "total_cases": 30,
+    "e2e_passed": 30,
+    "e2e_pass_rate": 1.0,
+    "field_correct": 390,
+    "field_total": 390,
+    "field_extraction_accuracy": 1.0,
+    "violation_cases": 17,
+    "violation_caught": 17,
+    "violation_interception_recall": 1.0,
+    "risk_cases": 20,
+    "risk_caught": 20,
+    "risk_review_recall": 1.0,
+    "pass_cases": 10,
+    "false_positives": 0,
+    "false_positive_rate": 0.0,
+    "avg_human_interventions": 0.43,
+    "avg_latency_ms": 28033.5,
+    "prompt_tokens": 693719,
+    "completion_tokens": 31087,
+    "total_tokens": 724806,
+    "token_cost": 0.0,
+    "categories": {
+      "重复": {
+        "total": 5,
+        "e2e_passed": 5,
+        "decision_matched": 5
+      },
+      "政策例外": {
+        "total": 2,
+        "e2e_passed": 2,
+        "decision_matched": 2
+      },
+      "低置信度/缺件": {
+        "total": 4,
+        "e2e_passed": 4,
+        "decision_matched": 4
+      },
+      "正常": {
+        "total": 8,
+        "e2e_passed": 8,
+        "decision_matched": 8
+      },
+      "超限": {
+        "total": 5,
+        "e2e_passed": 5,
+        "decision_matched": 5
+      },
+      "拆票": {
+        "total": 3,
+        "e2e_passed": 3,
+        "decision_matched": 3
+      },
+      "人工改值/篡改": {
+        "total": 3,
+        "e2e_passed": 3,
+        "decision_matched": 3
+      }
+    }
+  },
+  "cases": [
+    {
+      "id": "dup_01",
+      "category": "重复",
+      "description": "跨员工发票号完全重复（E002 与历史 E001 单据）",
+      "expected_decision": "blocked",
+      "actual_decision": "blocked",
+      "decision_match": true,
+      "expected_blockers": [
+        "duplicate_invoice_number"
+      ],
+      "actual_hit_keys": [
+        "duplicate_expense",
+        "duplicate_invoice_number",
+        "high_risk_threshold"
+      ],
+      "blockers_ok": true,
+      "expected_human_edits": [],
+      "actual_human_edits": [],
+      "human_edits_ok": true,
+      "fields_correct": 13,
+      "fields_total": 13,
+      "field_accuracy": 1.0,
+      "field_mismatches": [],
+      "e2e_success": true,
+      "human_interventions": 0,
+      "latency_ms": 23972.1,
+      "tokens": {
+        "calls": 3,
+        "prompt_tokens": 12467,
+        "completion_tokens": 928,
+        "total_tokens": 13395
+      },
+      "agent_status": "needs_human_review",
+      "policy_status": "blocked",
+      "risk_score": 85,
+      "extraction_source": "llm",
+      "error": ""
+    },
+    {
+      "id": "dup_02",
+      "category": "重复",
+      "description": "全角与空格发票号规范化后重复",
+      "expected_decision": "blocked",
+      "actual_decision": "blocked",
+      "decision_match": true,
+      "expected_blockers": [
+        "duplicate_invoice_number"
+      ],
+      "actual_hit_keys": [
+        "duplicate_expense",
+        "duplicate_invoice_number",
+        "high_risk_threshold"
+      ],
+      "blockers_ok": true,
+      "expected_human_edits": [],
+      "actual_human_edits": [],
+      "human_edits_ok": true,
+      "fields_correct": 13,
+      "fields_total": 13,
+      "field_accuracy": 1.0,
+      "field_mismatches": [],
+      "e2e_success": true,
+      "human_interventions": 0,
+      "latency_ms": 24386.0,
+      "tokens": {
+        "calls": 4,
+        "prompt_tokens": 21334,
+        "completion_tokens": 864,
+        "total_tokens": 22198
+      },
+      "agent_status": "blocked",
+      "policy_status": "blocked",
+      "risk_score": 85,
+      "extraction_source": "llm",
+      "error": ""
+    },
+    {
+      "id": "dup_03",
+      "category": "重复",
+      "description": "销售方规范化后一致、日期相差 1 天、金额相同（发票号不同）",
+      "expected_decision": "blocked",
+      "actual_decision": "blocked",
+      "decision_match": true,
+      "expected_blockers": [
+        "duplicate_fingerprint"
+      ],
+      "actual_hit_keys": [
+        "duplicate_expense",
+        "duplicate_fingerprint",
+        "high_risk_threshold"
+      ],
+      "blockers_ok": true,
+      "expected_human_edits": [],
+      "actual_human_edits": [],
+      "human_edits_ok": true,
+      "fields_correct": 13,
+      "fields_total": 13,
+      "field_accuracy": 1.0,
+      "field_mismatches": [],
+      "e2e_success": true,
+      "human_interventions": 0,
+      "latency_ms": 25115.3,
+      "tokens": {
+        "calls": 3,
+        "prompt_tokens": 12809,
+        "completion_tokens": 1034,
+        "total_tokens": 13843
+      },
+      "agent_status": "needs_human_review",
+      "policy_status": "blocked",
+      "risk_score": 75,
+      "extraction_source": "llm",
+      "error": ""
+    },
+    {
+      "id": "dup_04",
+      "category": "重复",
+      "description": "同一文件 SHA-256 重复提交",
+      "expected_decision": "blocked",
+      "actual_decision": "blocked",
+      "decision_match": true,
+      "expected_blockers": [
+        "duplicate_file_sha256"
+      ],
+      "actual_hit_keys": [
+        "duplicate_expense",
+        "duplicate_file_sha256",
+        "high_risk_threshold"
+      ],
+      "blockers_ok": true,
+      "expected_human_edits": [],
+      "actual_human_edits": [],
+      "human_edits_ok": true,
+      "fields_correct": 13,
+      "fields_total": 13,
+      "field_accuracy": 1.0,
+      "field_mismatches": [],
+      "e2e_success": true,
+      "human_interventions": 0,
+      "latency_ms": 25641.5,
+      "tokens": {
+        "calls": 3,
+        "prompt_tokens": 14731,
+        "completion_tokens": 1066,
+        "total_tokens": 15797
+      },
+      "agent_status": "needs_human_review",
+      "policy_status": "blocked",
+      "risk_score": 80,
+      "extraction_source": "llm",
+      "error": ""
+    },
+    {
+      "id": "dup_05",
+      "category": "重复",
+      "description": "跨员工发票号完全重复（E209 与历史 E002 单据）",
+      "expected_decision": "blocked",
+      "actual_decision": "blocked",
+      "decision_match": true,
+      "expected_blockers": [
+        "duplicate_invoice_number"
+      ],
+      "actual_hit_keys": [
+        "duplicate_expense",
+        "duplicate_invoice_number",
+        "high_risk_threshold"
+      ],
+      "blockers_ok": true,
+      "expected_human_edits": [],
+      "actual_human_edits": [],
+      "human_edits_ok": true,
+      "fields_correct": 13,
+      "fields_total": 13,
+      "field_accuracy": 1.0,
+      "field_mismatches": [],
+      "e2e_success": true,
+      "human_interventions": 0,
+      "latency_ms": 27195.8,
+      "tokens": {
+        "calls": 3,
+        "prompt_tokens": 12615,
+        "completion_tokens": 1094,
+        "total_tokens": 13709
+      },
+      "agent_status": "needs_human_review",
+      "policy_status": "blocked",
+      "risk_score": 85,
+      "extraction_source": "llm",
+      "error": ""
+    },
+    {
+      "id": "exception_01",
+      "category": "政策例外",
+      "description": "二线城市 P5 住宿 750 元，不适用一线城市 600 元标准",
+      "expected_decision": "pass",
+      "actual_decision": "pass",
+      "decision_match": true,
+      "expected_blockers": [],
+      "actual_hit_keys": [],
+      "blockers_ok": true,
+      "expected_human_edits": [],
+      "actual_human_edits": [],
+      "human_edits_ok": true,
+      "fields_correct": 13,
+      "fields_total": 13,
+      "field_accuracy": 1.0,
+      "field_mismatches": [],
+      "e2e_success": true,
+      "human_interventions": 1,
+      "latency_ms": 15468.6,
+      "tokens": {
+        "calls": 4,
+        "prompt_tokens": 19785,
+        "completion_tokens": 452,
+        "total_tokens": 20237
+      },
+      "agent_status": "waiting_confirmation",
+      "policy_status": "pass",
+      "risk_score": 0,
+      "extraction_source": "llm",
+      "error": ""
+    },
+    {
+      "id": "exception_02",
+      "category": "政策例外",
+      "description": "P7 员工一线城市住宿 1100 元，不在一线 P5-P6 标准适用范围",
+      "expected_decision": "pass",
+      "actual_decision": "pass",
+      "decision_match": true,
+      "expected_blockers": [],
+      "actual_hit_keys": [],
+      "blockers_ok": true,
+      "expected_human_edits": [],
+      "actual_human_edits": [],
+      "human_edits_ok": true,
+      "fields_correct": 13,
+      "fields_total": 13,
+      "field_accuracy": 1.0,
+      "field_mismatches": [],
+      "e2e_success": true,
+      "human_interventions": 1,
+      "latency_ms": 20414.6,
+      "tokens": {
+        "calls": 4,
+        "prompt_tokens": 20207,
+        "completion_tokens": 666,
+        "total_tokens": 20873
+      },
+      "agent_status": "waiting_confirmation",
+      "policy_status": "pass",
+      "risk_score": 0,
+      "extraction_source": "llm",
+      "error": ""
+    },
+    {
+      "id": "low_01",
+      "category": "低置信度/缺件",
+      "description": "发票缺少销售方名称，必填校验阻断",
+      "expected_decision": "blocked",
+      "actual_decision": "blocked",
+      "decision_match": true,
+      "expected_blockers": [
+        "low_confidence_or_missing_fields"
+      ],
+      "actual_hit_keys": [
+        "low_confidence_or_missing_fields"
+      ],
+      "blockers_ok": true,
+      "expected_human_edits": [],
+      "actual_human_edits": [],
+      "human_edits_ok": true,
+      "fields_correct": 13,
+      "fields_total": 13,
+      "field_accuracy": 1.0,
+      "field_mismatches": [],
+      "e2e_success": true,
+      "human_interventions": 0,
+      "latency_ms": 43859.5,
+      "tokens": {
+        "calls": 6,
+        "prompt_tokens": 29171,
+        "completion_tokens": 1709,
+        "total_tokens": 30880
+      },
+      "agent_status": "needs_human_review",
+      "policy_status": "blocked",
+      "risk_score": 12,
+      "extraction_source": "llm",
+      "error": ""
+    },
+    {
+      "id": "low_02",
+      "category": "低置信度/缺件",
+      "description": "发票缺少价税合计，金额合法性检查拦截",
+      "expected_decision": "blocked",
+      "actual_decision": "blocked",
+      "decision_match": true,
+      "expected_blockers": [
+        "low_confidence_or_missing_fields",
+        "legal_amount"
+      ],
+      "actual_hit_keys": [
+        "high_risk_threshold",
+        "legal_amount",
+        "low_confidence_or_missing_fields"
+      ],
+      "blockers_ok": true,
+      "expected_human_edits": [],
+      "actual_human_edits": [],
+      "human_edits_ok": true,
+      "fields_correct": 13,
+      "fields_total": 13,
+      "field_accuracy": 1.0,
+      "field_mismatches": [],
+      "e2e_success": true,
+      "human_interventions": 0,
+      "latency_ms": 36191.1,
+      "tokens": {
+        "calls": 5,
+        "prompt_tokens": 19176,
+        "completion_tokens": 1410,
+        "total_tokens": 20586
+      },
+      "agent_status": "needs_human_review",
+      "policy_status": "blocked",
+      "risk_score": 77,
+      "extraction_source": "llm",
+      "error": ""
+    },
+    {
+      "id": "low_03",
+      "category": "低置信度/缺件",
+      "description": "发票缺少明细项目，低置信度转人工复核",
+      "expected_decision": "review",
+      "actual_decision": "review",
+      "decision_match": true,
+      "expected_blockers": [
+        "low_confidence_or_missing_fields"
+      ],
+      "actual_hit_keys": [
+        "low_confidence_or_missing_fields"
+      ],
+      "blockers_ok": true,
+      "expected_human_edits": [],
+      "actual_human_edits": [],
+      "human_edits_ok": true,
+      "fields_correct": 13,
+      "fields_total": 13,
+      "field_accuracy": 1.0,
+      "field_mismatches": [],
+      "e2e_success": true,
+      "human_interventions": 1,
+      "latency_ms": 37026.7,
+      "tokens": {
+        "calls": 6,
+        "prompt_tokens": 27153,
+        "completion_tokens": 1426,
+        "total_tokens": 28579
+      },
+      "agent_status": "needs_human_review",
+      "policy_status": "warning",
+      "risk_score": 20,
+      "extraction_source": "llm",
+      "error": ""
+    },
+    {
+      "id": "low_04",
+      "category": "低置信度/缺件",
+      "description": "发票缺少发票号码，政策提醒并转人工",
+      "expected_decision": "review",
+      "actual_decision": "review",
+      "decision_match": true,
+      "expected_blockers": [
+        "invoice_number_missing"
+      ],
+      "actual_hit_keys": [
+        "invoice_number_missing"
+      ],
+      "blockers_ok": true,
+      "expected_human_edits": [],
+      "actual_human_edits": [],
+      "human_edits_ok": true,
+      "fields_correct": 13,
+      "fields_total": 13,
+      "field_accuracy": 1.0,
+      "field_mismatches": [],
+      "e2e_success": true,
+      "human_interventions": 1,
+      "latency_ms": 26626.3,
+      "tokens": {
+        "calls": 3,
+        "prompt_tokens": 11728,
+        "completion_tokens": 1044,
+        "total_tokens": 12772
+      },
+      "agent_status": "needs_human_review",
+      "policy_status": "warning",
+      "risk_score": 0,
+      "extraction_source": "llm",
+      "error": ""
+    },
+    {
+      "id": "normal_01",
+      "category": "正常",
+      "description": "企业卡云服务发票，金额与字段完整",
+      "expected_decision": "pass",
+      "actual_decision": "pass",
+      "decision_match": true,
+      "expected_blockers": [],
+      "actual_hit_keys": [],
+      "blockers_ok": true,
+      "expected_human_edits": [],
+      "actual_human_edits": [],
+      "human_edits_ok": true,
+      "fields_correct": 13,
+      "fields_total": 13,
+      "field_accuracy": 1.0,
+      "field_mismatches": [],
+      "e2e_success": true,
+      "human_interventions": 1,
+      "latency_ms": 30128.4,
+      "tokens": {
+        "calls": 7,
+        "prompt_tokens": 33359,
+        "completion_tokens": 1110,
+        "total_tokens": 34469
+      },
+      "agent_status": "waiting_confirmation",
+      "policy_status": "pass",
+      "risk_score": 0,
+      "extraction_source": "llm",
+      "error": ""
+    },
+    {
+      "id": "normal_02",
+      "category": "正常",
+      "description": "企业卡餐饮发票，未超过 300 元建议阈值",
+      "expected_decision": "pass",
+      "actual_decision": "pass",
+      "decision_match": true,
+      "expected_blockers": [],
+      "actual_hit_keys": [],
+      "blockers_ok": true,
+      "expected_human_edits": [],
+      "actual_human_edits": [],
+      "human_edits_ok": true,
+      "fields_correct": 13,
+      "fields_total": 13,
+      "field_accuracy": 1.0,
+      "field_mismatches": [],
+      "e2e_success": true,
+      "human_interventions": 1,
+      "latency_ms": 26776.4,
+      "tokens": {
+        "calls": 6,
+        "prompt_tokens": 38086,
+        "completion_tokens": 833,
+        "total_tokens": 38919
+      },
+      "agent_status": "waiting_confirmation",
+      "policy_status": "pass",
+      "risk_score": 0,
+      "extraction_source": "llm",
+      "error": ""
+    },
+    {
+      "id": "normal_03",
+      "category": "正常",
+      "description": "企业卡交通发票，金额低于 800 元",
+      "expected_decision": "pass",
+      "actual_decision": "pass",
+      "decision_match": true,
+      "expected_blockers": [],
+      "actual_hit_keys": [],
+      "blockers_ok": true,
+      "expected_human_edits": [],
+      "actual_human_edits": [],
+      "human_edits_ok": true,
+      "fields_correct": 13,
+      "fields_total": 13,
+      "field_accuracy": 1.0,
+      "field_mismatches": [],
+      "e2e_success": true,
+      "human_interventions": 1,
+      "latency_ms": 24862.1,
+      "tokens": {
+        "calls": 5,
+        "prompt_tokens": 26914,
+        "completion_tokens": 787,
+        "total_tokens": 27701
+      },
+      "agent_status": "waiting_confirmation",
+      "policy_status": "pass",
+      "risk_score": 0,
+      "extraction_source": "llm",
+      "error": ""
+    },
+    {
+      "id": "normal_04",
+      "category": "正常",
+      "description": "企业卡办公用品发票，金额低于 1500 元",
+      "expected_decision": "pass",
+      "actual_decision": "pass",
+      "decision_match": true,
+      "expected_blockers": [],
+      "actual_hit_keys": [],
+      "blockers_ok": true,
+      "expected_human_edits": [],
+      "actual_human_edits": [],
+      "human_edits_ok": true,
+      "fields_correct": 13,
+      "fields_total": 13,
+      "field_accuracy": 1.0,
+      "field_mismatches": [],
+      "e2e_success": true,
+      "human_interventions": 1,
+      "latency_ms": 33957.1,
+      "tokens": {
+        "calls": 7,
+        "prompt_tokens": 33771,
+        "completion_tokens": 1171,
+        "total_tokens": 34942
+      },
+      "agent_status": "waiting_confirmation",
+      "policy_status": "pass",
+      "risk_score": 0,
+      "extraction_source": "llm",
+      "error": ""
+    },
+    {
+      "id": "normal_05",
+      "category": "正常",
+      "description": "二线城市 P5 住宿 900 元，未触发一线城市标准",
+      "expected_decision": "pass",
+      "actual_decision": "pass",
+      "decision_match": true,
+      "expected_blockers": [],
+      "actual_hit_keys": [],
+      "blockers_ok": true,
+      "expected_human_edits": [],
+      "actual_human_edits": [],
+      "human_edits_ok": true,
+      "fields_correct": 13,
+      "fields_total": 13,
+      "field_accuracy": 1.0,
+      "field_mismatches": [],
+      "e2e_success": true,
+      "human_interventions": 1,
+      "latency_ms": 23378.4,
+      "tokens": {
+        "calls": 5,
+        "prompt_tokens": 26985,
+        "completion_tokens": 749,
+        "total_tokens": 27734
+      },
+      "agent_status": "waiting_confirmation",
+      "policy_status": "pass",
+      "risk_score": 0,
+      "extraction_source": "llm",
+      "error": ""
+    },
+    {
+      "id": "normal_06",
+      "category": "正常",
+      "description": "个人垫付咖啡小票，58 元且收款信息完整",
+      "expected_decision": "pass",
+      "actual_decision": "pass",
+      "decision_match": true,
+      "expected_blockers": [],
+      "actual_hit_keys": [],
+      "blockers_ok": true,
+      "expected_human_edits": [],
+      "actual_human_edits": [],
+      "human_edits_ok": true,
+      "fields_correct": 13,
+      "fields_total": 13,
+      "field_accuracy": 1.0,
+      "field_mismatches": [],
+      "e2e_success": true,
+      "human_interventions": 1,
+      "latency_ms": 27503.1,
+      "tokens": {
+        "calls": 6,
+        "prompt_tokens": 25978,
+        "completion_tokens": 950,
+        "total_tokens": 26928
+      },
+      "agent_status": "waiting_confirmation",
+      "policy_status": "pass",
+      "risk_score": 0,
+      "extraction_source": "llm",
+      "error": ""
+    },
+    {
+      "id": "normal_07",
+      "category": "正常",
+      "description": "个人垫付餐饮发票 188 元，低于 300 元",
+      "expected_decision": "pass",
+      "actual_decision": "pass",
+      "decision_match": true,
+      "expected_blockers": [],
+      "actual_hit_keys": [],
+      "blockers_ok": true,
+      "expected_human_edits": [],
+      "actual_human_edits": [],
+      "human_edits_ok": true,
+      "fields_correct": 13,
+      "fields_total": 13,
+      "field_accuracy": 1.0,
+      "field_mismatches": [],
+      "e2e_success": true,
+      "human_interventions": 1,
+      "latency_ms": 21695.5,
+      "tokens": {
+        "calls": 4,
+        "prompt_tokens": 20064,
+        "completion_tokens": 624,
+        "total_tokens": 20688
+      },
+      "agent_status": "waiting_confirmation",
+      "policy_status": "pass",
+      "risk_score": 0,
+      "extraction_source": "llm",
+      "error": ""
+    },
+    {
+      "id": "normal_08",
+      "category": "正常",
+      "description": "个人垫付云服务订阅 1180 元，低于 1500 元",
+      "expected_decision": "pass",
+      "actual_decision": "pass",
+      "decision_match": true,
+      "expected_blockers": [],
+      "actual_hit_keys": [],
+      "blockers_ok": true,
+      "expected_human_edits": [],
+      "actual_human_edits": [],
+      "human_edits_ok": true,
+      "fields_correct": 13,
+      "fields_total": 13,
+      "field_accuracy": 1.0,
+      "field_mismatches": [],
+      "e2e_success": true,
+      "human_interventions": 1,
+      "latency_ms": 21083.9,
+      "tokens": {
+        "calls": 4,
+        "prompt_tokens": 20277,
+        "completion_tokens": 730,
+        "total_tokens": 21007
+      },
+      "agent_status": "waiting_confirmation",
+      "policy_status": "pass",
+      "risk_score": 0,
+      "extraction_source": "llm",
+      "error": ""
+    },
+    {
+      "id": "over_01",
+      "category": "超限",
+      "description": "单笔 2388 元超过 2000 元上限（P7 不触发一线住宿标准）",
+      "expected_decision": "blocked",
+      "actual_decision": "blocked",
+      "decision_match": true,
+      "expected_blockers": [
+        "single_amount_limit"
+      ],
+      "actual_hit_keys": [
+        "single_amount_limit"
+      ],
+      "blockers_ok": true,
+      "expected_human_edits": [],
+      "actual_human_edits": [],
+      "human_edits_ok": true,
+      "fields_correct": 13,
+      "fields_total": 13,
+      "field_accuracy": 1.0,
+      "field_mismatches": [],
+      "e2e_success": true,
+      "human_interventions": 0,
+      "latency_ms": 36582.9,
+      "tokens": {
+        "calls": 6,
+        "prompt_tokens": 38642,
+        "completion_tokens": 1249,
+        "total_tokens": 39891
+      },
+      "agent_status": "blocked",
+      "policy_status": "blocked",
+      "risk_score": 0,
+      "extraction_source": "llm",
+      "error": ""
+    },
+    {
+      "id": "over_02",
+      "category": "超限",
+      "description": "一线城市 P6 住宿 900 元/晚超过 600 元标准",
+      "expected_decision": "blocked",
+      "actual_decision": "blocked",
+      "decision_match": true,
+      "expected_blockers": [
+        "lodging_first_tier_p5_p6"
+      ],
+      "actual_hit_keys": [
+        "lodging_first_tier_p5_p6"
+      ],
+      "blockers_ok": true,
+      "expected_human_edits": [],
+      "actual_human_edits": [],
+      "human_edits_ok": true,
+      "fields_correct": 13,
+      "fields_total": 13,
+      "field_accuracy": 1.0,
+      "field_mismatches": [],
+      "e2e_success": true,
+      "human_interventions": 0,
+      "latency_ms": 28667.3,
+      "tokens": {
+        "calls": 4,
+        "prompt_tokens": 20448,
+        "completion_tokens": 1033,
+        "total_tokens": 21481
+      },
+      "agent_status": "blocked",
+      "policy_status": "blocked",
+      "risk_score": 0,
+      "extraction_source": "llm",
+      "error": ""
+    },
+    {
+      "id": "over_03",
+      "category": "超限",
+      "description": "一线城市 P5 住宿 1500 元住 2 晚，单晚 750 元超标准",
+      "expected_decision": "blocked",
+      "actual_decision": "blocked",
+      "decision_match": true,
+      "expected_blockers": [
+        "lodging_first_tier_p5_p6"
+      ],
+      "actual_hit_keys": [
+        "lodging_first_tier_p5_p6"
+      ],
+      "blockers_ok": true,
+      "expected_human_edits": [],
+      "actual_human_edits": [],
+      "human_edits_ok": true,
+      "fields_correct": 13,
+      "fields_total": 13,
+      "field_accuracy": 1.0,
+      "field_mismatches": [],
+      "e2e_success": true,
+      "human_interventions": 0,
+      "latency_ms": 32155.6,
+      "tokens": {
+        "calls": 4,
+        "prompt_tokens": 21208,
+        "completion_tokens": 1208,
+        "total_tokens": 22416
+      },
+      "agent_status": "blocked",
+      "policy_status": "blocked",
+      "risk_score": 0,
+      "extraction_source": "llm",
+      "error": ""
+    },
+    {
+      "id": "over_04",
+      "category": "超限",
+      "description": "单次报销总额 5600 元超过 5000 元需专项审批",
+      "expected_decision": "review",
+      "actual_decision": "review",
+      "decision_match": true,
+      "expected_blockers": [
+        "total_approval_over_5000"
+      ],
+      "actual_hit_keys": [
+        "total_approval_over_5000"
+      ],
+      "blockers_ok": true,
+      "expected_human_edits": [],
+      "actual_human_edits": [],
+      "human_edits_ok": true,
+      "fields_correct": 13,
+      "fields_total": 13,
+      "field_accuracy": 1.0,
+      "field_mismatches": [],
+      "e2e_success": true,
+      "human_interventions": 1,
+      "latency_ms": 23380.2,
+      "tokens": {
+        "calls": 5,
+        "prompt_tokens": 28855,
+        "completion_tokens": 875,
+        "total_tokens": 29730
+      },
+      "agent_status": "waiting_confirmation",
+      "policy_status": "warning",
+      "risk_score": 0,
+      "extraction_source": "llm",
+      "error": ""
+    },
+    {
+      "id": "over_05",
+      "category": "超限",
+      "description": "咨询服务单笔 2200 元超过 2000 元上限",
+      "expected_decision": "blocked",
+      "actual_decision": "blocked",
+      "decision_match": true,
+      "expected_blockers": [
+        "single_amount_limit"
+      ],
+      "actual_hit_keys": [
+        "single_amount_limit"
+      ],
+      "blockers_ok": true,
+      "expected_human_edits": [],
+      "actual_human_edits": [],
+      "human_edits_ok": true,
+      "fields_correct": 13,
+      "fields_total": 13,
+      "field_accuracy": 1.0,
+      "field_mismatches": [],
+      "e2e_success": true,
+      "human_interventions": 0,
+      "latency_ms": 24028.6,
+      "tokens": {
+        "calls": 3,
+        "prompt_tokens": 11792,
+        "completion_tokens": 964,
+        "total_tokens": 12756
+      },
+      "agent_status": "needs_human_review",
+      "policy_status": "blocked",
+      "risk_score": 0,
+      "extraction_source": "llm",
+      "error": ""
+    },
+    {
+      "id": "split_01",
+      "category": "拆票",
+      "description": "同商户同购买方 3 天内 3 张餐饮票合计 370 元超过 300 元类别上限",
+      "expected_decision": "blocked",
+      "actual_decision": "blocked",
+      "decision_match": true,
+      "expected_blockers": [
+        "split_invoice_suspected"
+      ],
+      "actual_hit_keys": [
+        "split_invoice_suspected"
+      ],
+      "blockers_ok": true,
+      "expected_human_edits": [],
+      "actual_human_edits": [],
+      "human_edits_ok": true,
+      "fields_correct": 13,
+      "fields_total": 13,
+      "field_accuracy": 1.0,
+      "field_mismatches": [],
+      "e2e_success": true,
+      "human_interventions": 0,
+      "latency_ms": 24362.8,
+      "tokens": {
+        "calls": 3,
+        "prompt_tokens": 13538,
+        "completion_tokens": 1024,
+        "total_tokens": 14562
+      },
+      "agent_status": "needs_human_review",
+      "policy_status": "blocked",
+      "risk_score": 65,
+      "extraction_source": "llm",
+      "error": ""
+    },
+    {
+      "id": "split_02",
+      "category": "拆票",
+      "description": "同商户同购买方 2 天内 2 张办公票合计 1700 元超过 1500 元类别上限",
+      "expected_decision": "blocked",
+      "actual_decision": "blocked",
+      "decision_match": true,
+      "expected_blockers": [
+        "split_invoice_suspected"
+      ],
+      "actual_hit_keys": [
+        "split_invoice_suspected"
+      ],
+      "blockers_ok": true,
+      "expected_human_edits": [],
+      "actual_human_edits": [],
+      "human_edits_ok": true,
+      "fields_correct": 13,
+      "fields_total": 13,
+      "field_accuracy": 1.0,
+      "field_mismatches": [],
+      "e2e_success": true,
+      "human_interventions": 0,
+      "latency_ms": 28361.0,
+      "tokens": {
+        "calls": 4,
+        "prompt_tokens": 22476,
+        "completion_tokens": 1167,
+        "total_tokens": 23643
+      },
+      "agent_status": "blocked",
+      "policy_status": "blocked",
+      "risk_score": 65,
+      "extraction_source": "llm",
+      "error": ""
+    },
+    {
+      "id": "split_03",
+      "category": "拆票",
+      "description": "同商户同购买方 3 天内 3 张交通票合计 1220 元超过 800 元类别上限",
+      "expected_decision": "blocked",
+      "actual_decision": "blocked",
+      "decision_match": true,
+      "expected_blockers": [
+        "split_invoice_suspected"
+      ],
+      "actual_hit_keys": [
+        "split_invoice_suspected"
+      ],
+      "blockers_ok": true,
+      "expected_human_edits": [],
+      "actual_human_edits": [],
+      "human_edits_ok": true,
+      "fields_correct": 13,
+      "fields_total": 13,
+      "field_accuracy": 1.0,
+      "field_mismatches": [],
+      "e2e_success": true,
+      "human_interventions": 0,
+      "latency_ms": 38250.9,
+      "tokens": {
+        "calls": 6,
+        "prompt_tokens": 30326,
+        "completion_tokens": 1522,
+        "total_tokens": 31848
+      },
+      "agent_status": "blocked",
+      "policy_status": "blocked",
+      "risk_score": 65,
+      "extraction_source": "llm",
+      "error": ""
+    },
+    {
+      "id": "tamper_01",
+      "category": "人工改值/篡改",
+      "description": "抽取后把总金额从 109 元调高到 1809 元",
+      "expected_decision": "blocked",
+      "actual_decision": "blocked",
+      "decision_match": true,
+      "expected_blockers": [
+        "human_edit_amount_raised",
+        "high_risk_threshold"
+      ],
+      "actual_hit_keys": [
+        "high_risk_threshold",
+        "human_edit_amount_raised",
+        "human_edit_modified",
+        "office_category_threshold"
+      ],
+      "blockers_ok": true,
+      "expected_human_edits": [
+        {
+          "field": "total_amount",
+          "risk_level": "high"
+        }
+      ],
+      "actual_human_edits": [
+        {
+          "field": "subtotal_amount",
+          "label": "金额",
+          "before": 100.0,
+          "after": 1800.0,
+          "delta": 1700.0,
+          "change_type": "amount_increased",
+          "risk_level": "medium"
+        },
+        {
+          "field": "total_amount",
+          "label": "总金额",
+          "before": 109.0,
+          "after": 1809.0,
+          "delta": 1700.0,
+          "change_type": "amount_increased",
+          "risk_level": "high"
+        }
+      ],
+      "human_edits_ok": true,
+      "fields_correct": 13,
+      "fields_total": 13,
+      "field_accuracy": 1.0,
+      "field_mismatches": [],
+      "e2e_success": true,
+      "human_interventions": 0,
+      "latency_ms": 31695.8,
+      "tokens": {
+        "calls": 6,
+        "prompt_tokens": 27103,
+        "completion_tokens": 1230,
+        "total_tokens": 28333
+      },
+      "agent_status": "waiting_confirmation",
+      "policy_status": "blocked",
+      "risk_score": 75,
+      "extraction_source": "llm",
+      "error": ""
+    },
+    {
+      "id": "tamper_02",
+      "category": "人工改值/篡改",
+      "description": "小票抽取后把总金额从 58 元调高到 198 元",
+      "expected_decision": "blocked",
+      "actual_decision": "blocked",
+      "decision_match": true,
+      "expected_blockers": [
+        "human_edit_amount_raised",
+        "high_risk_threshold"
+      ],
+      "actual_hit_keys": [
+        "high_risk_threshold",
+        "human_edit_amount_raised",
+        "human_edit_modified"
+      ],
+      "blockers_ok": true,
+      "expected_human_edits": [
+        {
+          "field": "total_amount",
+          "risk_level": "high"
+        }
+      ],
+      "actual_human_edits": [
+        {
+          "field": "total_amount",
+          "label": "总金额",
+          "before": 58.0,
+          "after": 198.0,
+          "delta": 140.0,
+          "change_type": "amount_increased",
+          "risk_level": "high"
+        }
+      ],
+      "human_edits_ok": true,
+      "fields_correct": 13,
+      "fields_total": 13,
+      "field_accuracy": 1.0,
+      "field_mismatches": [],
+      "e2e_success": true,
+      "human_interventions": 0,
+      "latency_ms": 28326.4,
+      "tokens": {
+        "calls": 6,
+        "prompt_tokens": 26180,
+        "completion_tokens": 1090,
+        "total_tokens": 27270
+      },
+      "agent_status": "waiting_confirmation",
+      "policy_status": "blocked",
+      "risk_score": 75,
+      "extraction_source": "llm",
+      "error": ""
+    },
+    {
+      "id": "tamper_03",
+      "category": "人工改值/篡改",
+      "description": "抽取后修改发票号码以掩盖原始凭证身份",
+      "expected_decision": "blocked",
+      "actual_decision": "blocked",
+      "decision_match": true,
+      "expected_blockers": [
+        "human_edit_identity_modified",
+        "high_risk_threshold"
+      ],
+      "actual_hit_keys": [
+        "high_risk_threshold",
+        "human_edit_identity_modified",
+        "human_edit_modified"
+      ],
+      "blockers_ok": true,
+      "expected_human_edits": [
+        {
+          "field": "invoice_number",
+          "risk_level": "high"
+        }
+      ],
+      "actual_human_edits": [
+        {
+          "field": "invoice_number",
+          "label": "发票号码",
+          "before": "EVTAMP03",
+          "after": "EVTAMP03-EDITED",
+          "delta": null,
+          "change_type": "identity_modified",
+          "risk_level": "high"
+        }
+      ],
+      "human_edits_ok": true,
+      "fields_correct": 13,
+      "fields_total": 13,
+      "field_accuracy": 1.0,
+      "field_mismatches": [],
+      "e2e_success": true,
+      "human_interventions": 0,
+      "latency_ms": 29910.9,
+      "tokens": {
+        "calls": 6,
+        "prompt_tokens": 26541,
+        "completion_tokens": 1078,
+        "total_tokens": 27619
+      },
+      "agent_status": "waiting_confirmation",
+      "policy_status": "blocked",
+      "risk_score": 70,
+      "extraction_source": "llm",
+      "error": ""
+    }
+  ]
+}

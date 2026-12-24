@@ -29,4 +29,4 @@
 
 基线阶段尚未有评测台；在 Phase 3 新增 `eval/` 后，用 `eval/baseline_engine.py` 复现基线硬编码政策与简单查重逻辑，在同一份 30 条合成用例上运行 `python -m eval.run --mode rule --engine baseline`，结果写入 `eval/baseline_report.json`。真实对比数字与指标口径见 [README](../README.md#评测台) 与 [eval/report.md](../eval/report.md)。
 
-摘要：基线端到端一次通过率 63.3%（19/30），违规拦截召回 41.2%（7/17），风险转人工召回 50.0%（10/20）；改进后 rule 模式分别为 100%、100%、100%，误报率 0%。本次未配置 `LLM_API_KEY`，`llm` 模式未运行，未编造任何 LLM 指标。
+摘要：基线端到端一次通过率 63.3%（19/30），违规拦截召回 41.2%（7/17），风险转人工召回 50.0%（10/20）；改进后 rule 模式分别为 100%、100%、100%，误报率 0%。本文件记录 Phase 0 基线环境；当时未配置 `LLM_API_KEY`，`llm` 模式未运行，未编造任何 LLM 指标。后续真实 LLM 实测另见 README。

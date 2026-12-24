@@ -112,6 +112,14 @@ def normalize_fields(data: dict[str, Any] | None) -> dict[str, Any]:
     ):
         fields[key] = str(fields.get(key) or "").strip()
 
+    document_type = fields["document_type"]
+    if "发票" in document_type:
+        fields["document_type"] = "发票"
+    elif "小票" in document_type:
+        fields["document_type"] = "小票"
+    elif "收据" in document_type:
+        fields["document_type"] = "收据"
+
     return fields
 
 

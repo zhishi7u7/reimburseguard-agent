@@ -22,7 +22,7 @@ ReimburseGuard 是面向中小企业财务与员工的报销风控工作台。�
 - **可解释求值引擎**：按 priority 求值；同一条件命中多条时，作用域更具体的规则优先。返回 `status`、`blockers`、`warnings`、`explanations`、`required_approvals` 与 `matched_rules`（含 `rule_id`、`rule_key`、`effect`、`detail`、`clause_ref`、`priority`）。每次评估写入 `policy_evaluations`，审计事件中包含 `policy_id`、`policy_version` 与命中条款。
 - **风控层（Risk Layer）**：发票号 NFKC 规范化（去空格、全角转半角）后**跨员工全历史查重**；规范化销售方 + 开票日期 ±1 天 + 金额的指纹查重；文件 SHA-256 查重；同销售方/同购买方 3 天内合计超过类别上限的拆票识别；购买方名称/税号与公司档案一致性校验；未来开票日期、非正金额、异常币种拦截；人工改值快照与 diff（金额调高与身份字段篡改记 high）。所有检查返回结构化 `evidence`，风险分按权重汇总到 0–100，默认风险阈值 70 由政策配置。
 - **人工复核与可控自动化**：风险命中、低置信度或政策拦截会阻止自动提交；复核页展示风险分环、命中检查项、当前值/对比值/期望值/原件 id、人工改值前后 diff。合规票据仍需人工确认后才由 Playwright 填写并提交报销表单；`RUN_AUTOMATION=0` 时记录模拟提交留痕。
-- **评测台（Eval Harness）**：`eval/cases/` 含 30 条程序生成的合成用例（正常 8、超限 5、重复 5、拆票 3、低置信度/缺件 4、人工改值/篡改 3、政策例外 2），图片均由 `eval/generate_cases.py` 生成，无任何真实票据。`rule` 模式完全离线，输出 JSON 与 Markdown 报告；`llm` 模式调用 DeepSeek（本次未运行，见下文）。
+- **评测台（Eval Harness）**：`eval/cases/` 含 30 条程序生成的合成用例（正常 8、超限 5、重复 5、拆票 3、低置信度/缺件 4、人工改值/篡改 3、政策例外 2），图片均由 `eval/generate_cases.py` 生成，无任何真实票据。`rule` 模式完全离线，输出 JSON 与 Markdown 报告；`llm` 模式调用 DeepSeek 并已完成真实 API 实测（30/30，见下文）。
 - **安全与合规基线**：密钥只来自环境变量或本机 `.env.local`（已 gitignore），不写入仓库、日志或截图；不落库原始 reasoning；保留根目录 `LICENSE` 与原版权声明。
 
 ## 架构
@@ -191,13 +191,13 @@ curl -s http://127.0.0.1:8000/api/policies/simulate \
 ```bash
 python -m eval.run --mode rule                    # 离线运行 ReimburseGuard 规则链 → eval/report.*
 python -m eval.run --mode rule --engine baseline  # 同一数据集运行基线逻辑 → eval/baseline_report.*
-python -m eval.run --mode llm                     # 需配置 LLM_API_KEY；本次未运行
+python -m eval.run --mode llm --out-dir eval/llm_report  # 需配置 LLM_API_KEY；真实 LLM 实测
 python -m eval.generate_cases                     # 重新生成 30 条合成用例与票据
 python scripts/render_eval_report.py              # 将 JSON 报告渲染为 docs/eval_report.html
 ```
 
 - 用例目录：[eval/cases](eval/cases)，每张票据为程序生成的 PNG，上下文只含合成历史单据与交易。
-- 产出：[eval/report.json](eval/report.json)、[eval/report.md](eval/report.md)、[eval/baseline_report.json](eval/baseline_report.json)、[eval/baseline_report.md](eval/baseline_report.md)。
+- 产出：[eval/report.json](eval/report.json)、[eval/report.md](eval/report.md)、[eval/baseline_report.json](eval/baseline_report.json)、[eval/baseline_report.md](eval/baseline_report.md)、[eval/llm_report/report.md](eval/llm_report/report.md)、[eval/llm_report/report.json](eval/llm_report/report.json)。
 - 指标定义：
   - **端到端一次通过率**：预期决策一致 + 目标字段全部抽取正确 + 人工改值留痕符合预期。
   - **违规拦截召回率**：预期 `blocked` 的用例实际进入 `blocked` 的比例。
@@ -222,9 +222,29 @@ python scripts/render_eval_report.py              # 将 JSON 报告渲染为 doc
 | 平均耗时 | 776.5 ms/用例 | 832.6 ms/用例 | 风控检查增加约 56 ms |
 | Token 用量 / 成本 | 0 / ¥0.000000 | 0 / ¥0.000000 | rule 离线 |
 
-> **LLM 模式：未运行。** 本次环境未配置 `LLM_API_KEY`，因此没有 llm 模式的指标，也没有编造 token 成本。配置 Key 后可运行 `python -m eval.run --mode llm` 生成真实 llm 报告。上述 100% 是 30 条合成用例、规则模式下的结果，不代表生产环境或所有真实票据的准确率。
+> 上表是 30 条合成用例、规则模式下的结果，不代表生产环境或所有真实票据的准确率；真实 LLM 模式结果单列如下，不与离线 rule 指标混报。
 
 基线的 15 个失败用例主要集中在：未规范化/指纹重复、拆票、一线城市住宿分级、总额审批、低置信度与缺件，以及人工改值篡改；具体逐条原因见报告明细表。
+
+### 真实 LLM 模式实测（补充）
+
+使用当前配置对同一份 30 条合成集完整运行 `python -m eval.run --mode llm --out-dir eval/llm_report`：`deepseek-v4-pro`、`LLM_THINKING=disabled`、`LLM_MAX_TOKENS=2000`。报告见 [eval/llm_report/report.md](eval/llm_report/report.md) 与 [eval/llm_report/report.json](eval/llm_report/report.json)。
+
+| 指标 | 真实 LLM 模式（thinking=disabled） |
+| --- | ---: |
+| 端到端一次通过率 | **100.0% (30/30)** |
+| 字段抽取准确率 | **100.0% (390/390)** |
+| 违规拦截召回率 | **100.0% (17/17)** |
+| 风险转人工召回率 | **100.0% (20/20)** |
+| 误报率 | **0.0% (0/10)** |
+| 平均人工介入次数 | 0.43 次/用例 |
+| 平均耗时 | 28.03 秒/用例 |
+| Token 用量 | 724,806（prompt 693,719 / completion 31,087） |
+| Token 成本 | 未配置单价，报告按 0 计（不代表实际免费） |
+
+LLM 模式实测前修复了三个稳定性问题：票据类型统一归一为“发票/小票/收据”，避免详细票种绕过缺发票号校验；`thinking=disabled` 时固定低温度 `0.1`；LLM 返回空明细时不覆盖规则兜底已抽取的 `line_items`，并清理与发票号码重复的发票代码。该结果仍是 30 条合成用例、单次模型配置下的实测，LLM 输出具有随机性，生产需保留规则兜底与人工确认。
+
+> 说明：`llm` 模式无 Key 时返回退出码 2、不写伪造报告；本仓库已提交的 LLM 报告是配置 Key 后的真实运行结果。`thinking=enabled + reasoning_effort=max` 的全量评测耗时明显更长，本次未跑全量。
 
 ## 测试
 
@@ -235,12 +255,12 @@ cd frontend && npm install && npm test -- --run && npm run build
 
 仓库附带的 [.github/workflows/ci.yml](.github/workflows/ci.yml) 会在 push/PR 时跑后端测试、前端测试与构建，并执行 `python -m eval.run --mode rule` 与基线对比评测（均不依赖 API Key）。
 
-本次交付时实测：
+本次修复后实测：
 
-- 后端：**113 passed**（包含原有 84 项测试与新增政策引擎、风控、评测台、看板统计测试；`tests/conftest.py` 为旧版 2026-07 固定样例冻结 `APP_TODAY=2026-07-10`，新测试使用显式 `evaluation_date`）
+- 后端：**117 passed**（包含原有 84 项与新增政策引擎、风控、评测台、看板统计及 4 项 LLM 抽取/校验回归测试；`tests/conftest.py` 为旧版 2026-07 固定样例冻结 `APP_TODAY=2026-07-10`，新测试使用显式 `evaluation_date`）
 - 前端：**68 passed**（21 个测试文件，含政策中心、风控面板、原有工作台与看板测试）
 - 前端生产构建：`tsc -b && vite build` 成功，产物已更新至 `app/static/spa`
-- 离线评测：`rule` 与 `baseline` 两种引擎均跑完 30 条用例并生成报告
+- 评测：`rule`、`baseline` 离线跑完 30 条；真实 `llm` 模式跑完 30 条并生成 [eval/llm_report](eval/llm_report) 报告
 
 ## 目录结构
 
@@ -250,6 +270,7 @@ app/
   policy_service.py     # 风险 + 政策 + 旧兼容检查的组合服务
   risk.py               # 查重、指纹、拆票、抬头、合法性、改值 diff、风险分
   policy.py             # evaluate_policy 兼容适配层与例外处理
+  llm.py                # DeepSeek 字段抽取、票据类型/发票代码清理与用量统计
   agent.py              # ReAct 循环、工具白名单、提交前人工确认
   main.py               # FastAPI 路由、上传/审核/政策/评测用上下文 API
   storage.py            # SQLite 幂等迁移与文档/交易/审计存储
@@ -267,6 +288,7 @@ eval/
   baseline_engine.py
   run.py
   report.md/json, baseline_report.md/json
+  llm_report/report.md/json  # 真实 LLM 模式实测报告
 docs/
   demo.md               # 3 分钟演示脚本
   eval_report.html      # 可视化评测报告
@@ -281,7 +303,7 @@ tests/
 
 - 单用户工作台，不含登录、RBAC、多租户、真实 ERP/财务系统对接、多币种换算和真实支付；当前仅接受公司档案配置的币种（默认 CNY）。
 - 评测集是 30 条合成用例，覆盖必做场景但规模有限；后续可扩展到数千条真实脱敏样本、对抗样本与跨制度回归集。
-- `llm` 模式已接通字段抽取与 Agent 用量统计，但本次未配置 Key 未跑；后续可在 CI 之外定时跑 llm 对照，观察模型抽取与规则兜底的差异。
+- `llm` 模式已接通字段抽取与 Agent 用量统计并完成真实实测（`thinking=disabled`，30/30）；`thinking=enabled + reasoning_effort=max` 的全量评测未跑。LLM 调用有网络延迟与随机性（本次约 28 秒/用例），生产应保留规则兜底、人工确认，并可在 CI 之外定时做 LLM 对照回归。
 - 拆票识别是确定性的 3 天窗口 + 同销售方/同购买方 + 类别上限启发式；生产可按商户/员工/项目维度配置窗口与上限。
 - 政策文档（md/pdf）→ LLM 生成 YAML 草稿的加分项尚未实现；当前通过政策中心表单与 `POST /api/policies` 配置规则，新建始终为草稿，需人工激活。
 - PDF 表格明细抽取基于文本行启发式；复杂排版/扫描 PDF 建议配合 OCR 或人工复核。

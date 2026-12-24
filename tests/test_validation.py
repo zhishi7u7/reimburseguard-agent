@@ -1,3 +1,4 @@
+from app.schemas import normalize_fields
 from app.validation import detect_duplicate, validate_invoice_fields
 
 
@@ -39,6 +40,31 @@ def test_validate_invoice_fields_reports_missing_and_mismatched_values():
     assert "日期格式需为 YYYY-MM-DD" in result["errors"]
     assert "金额与税额之和不等于价税合计" in result["errors"]
     assert "消费类别缺失" in result["warnings"]
+
+
+def test_specific_invoice_type_is_canonicalized_and_missing_number_still_warns():
+    fields = normalize_fields(
+        {
+            "document_type": "增值税电子普通发票",
+            "seller_name": "上海智造科技有限公司",
+            "invoice_number": "",
+            "issue_date": "2026-12-14",
+            "total_amount": 109.0,
+            "category": "办公/云服务",
+        }
+    )
+
+    result = validate_invoice_fields(fields)
+
+    assert fields["document_type"] == "发票"
+    assert "发票号码缺失" in result["warnings"]
+
+
+def test_normalize_fields_canonicalizes_document_type_families():
+    assert normalize_fields({"document_type": "增值税电子普通发票"})["document_type"] == "发票"
+    assert normalize_fields({"document_type": "餐饮小票"})["document_type"] == "小票"
+    assert normalize_fields({"document_type": "电子收据"})["document_type"] == "收据"
+    assert normalize_fields({"document_type": "行程单"})["document_type"] == "行程单"
 
 
 def test_detect_duplicate_uses_invoice_number_or_file_hash():

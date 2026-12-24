@@ -61,3 +61,17 @@ def test_non_thinking_llm_request_keeps_deterministic_temperature():
     assert options["model"] == "gpt-4o-mini"
     assert options["temperature"] == 0.1
     assert "extra_body" not in options
+
+
+def test_explicitly_disabled_thinking_keeps_deterministic_temperature():
+    settings = Settings(
+        llm_model="deepseek-v4-pro",
+        llm_thinking="disabled",
+        llm_reasoning_effort="max",
+    )
+
+    options = build_llm_request_options(settings, [{"role": "user", "content": "json"}])
+
+    assert options["temperature"] == 0.1
+    assert options["extra_body"] == {"thinking": {"type": "disabled"}}
+    assert "reasoning_effort" not in options

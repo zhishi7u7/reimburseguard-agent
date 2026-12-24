@@ -26,7 +26,7 @@ def main() -> None:
         ("误报率", pct(base["false_positive_rate"]), pct(improved["false_positive_rate"]), "合规票据被误拦/误转人工"),
         ("平均耗时", f"{base['avg_latency_ms']:.1f} ms", f"{improved['avg_latency_ms']:.1f} ms", "单用例完整链路"),
         ("平均人工介入", f"{base['avg_human_interventions']:.2f} 次", f"{improved['avg_human_interventions']:.2f} 次", "放行/复核确认次数"),
-        ("Token 成本", f"¥{base['token_cost']:.4f}", f"¥{improved['token_cost']:.4f}", "rule 模式离线；llm 未运行"),
+        ("Token 成本", f"¥{base['token_cost']:.4f}", f"¥{improved['token_cost']:.4f}", "rule 模式离线；llm 实测见 README"),
     ]
     rows = "\n".join(
         f"<tr><td>{name}</td><td class='before'>{before}</td><td class='after'>{after}</td><td class='note'>{note}</td></tr>"
@@ -112,7 +112,7 @@ def main() -> None:
       <table><thead><tr><th>指标</th><th>基线</th><th>ReimburseGuard</th><th>口径</th></tr></thead><tbody>{rows}</tbody></table>
       <div class="split">
         <div class="mini"><small>平均风险转人工召回</small><strong>{pct(improved['risk_review_recall'])}</strong><small>基线 {pct(base['risk_review_recall'])}</small></div>
-        <div class="mini"><small>Token 用量</small><strong>{improved['total_tokens']}</strong><small>rule 模式不调用大模型；llm 模式未运行</small></div>
+        <div class="mini"><small>Token 用量</small><strong>{improved['total_tokens']}</strong><small>rule 模式不调用大模型；llm 实测见 README</small></div>
       </div>
     </div>
     <div class="panel">

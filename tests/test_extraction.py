@@ -151,3 +151,61 @@ def test_field_extractor_preserves_llm_field_confidence_and_retries(monkeypatch)
         "total_amount": 0.94,
         "category": 0.72,
     }
+
+
+def test_field_extractor_cleans_llm_output_and_keeps_rule_fallback_items(monkeypatch):
+    class FakeCompletions:
+        def create(self, **_kwargs):
+            return SimpleNamespace(
+                choices=[
+                    SimpleNamespace(
+                        message=SimpleNamespace(
+                            content=json.dumps(
+                                {
+                                    "document_type": "增值税电子普通发票",
+                                    "seller_name": "上海智造科技有限公司",
+                                    "invoice_code": "EVDUP01",
+                                    "invoice_number": "EVDUP01",
+                                    "total_amount": 109.0,
+                                    "line_items": [],
+                                    "field_confidence": {
+                                        "invoice_code": 0.95,
+                                        "line_items": 0.4,
+                                        "total_amount": 0.98,
+                                    },
+                                },
+                                ensure_ascii=False,
+                            )
+                        )
+                    )
+                ]
+            )
+
+    class FakeOpenAI:
+        def __init__(self, **_kwargs):
+            self.chat = SimpleNamespace(completions=FakeCompletions())
+
+    monkeypatch.setitem(sys.modules, "openai", SimpleNamespace(OpenAI=FakeOpenAI))
+    extractor = FieldExtractor(Settings(llm_api_key="test-key", llm_base_url="https://api.deepseek.com"))
+
+    result = extractor.extract(
+        """
+        增值税电子普通发票
+        销售方名称：上海智造科技有限公司
+        发票号码：EVDUP01
+        开票日期：2026-12-14
+        消费类别：办公/云服务
+        项目名称：云服务费
+        金额 ￥100.00
+        税额 ￥9.00
+        价税合计 ￥109.00
+        """
+    )
+
+    fields = result["fields"]
+    assert fields["document_type"] == "发票"
+    assert fields["invoice_number"] == "EVDUP01"
+    assert fields["invoice_code"] == ""
+    assert fields["line_items"]
+    assert "invoice_code" not in result["field_confidence"]
+    assert "line_items" not in result["field_confidence"]
