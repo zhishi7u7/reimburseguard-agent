@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import re
 from pathlib import Path
 
 import httpx
@@ -55,7 +56,8 @@ def main() -> None:
         page.wait_for_timeout(600)
         page.screenshot(path=str(OUT / "02_policy_center.png"))
 
-        page.locator('label:has-text("选择票据") select').select_option(value=over_id)
+        page.get_by_role("button", name=re.compile(r"^选择票据：")).click()
+        page.locator(".glass-select-menu .glass-select-option").filter(has_text="over_02.png").click()
         page.get_by_role("button", name="开始试算").click()
         page.get_by_text("命中 1 条规则").wait_for()
         page.locator(".policy-simulator").scroll_into_view_if_needed()
@@ -68,9 +70,9 @@ def main() -> None:
         risk_panel.wait_for()
         risk_panel.scroll_into_view_if_needed()
         page.wait_for_timeout(700)
-        page.evaluate("document.querySelector('.topbar').style.visibility = 'hidden'")
+        page.evaluate("document.querySelector('.workbench-header').style.visibility = 'hidden'")
         risk_panel.screenshot(path=str(OUT / "03_risk_panel.png"))
-        page.evaluate("document.querySelector('.topbar').style.visibility = ''")
+        page.evaluate("document.querySelector('.workbench-header').style.visibility = ''")
         page.screenshot(path=str(OUT / "03_review_risk.png"))
 
         report_page = context.new_page()

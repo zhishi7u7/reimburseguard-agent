@@ -332,7 +332,6 @@ export function PolicyCenter() {
       <section className="panel policy-hero">
         <div className="section-head">
           <div>
-            <p className="eyebrow">Policy-as-Code</p>
             <h1>政策中心</h1>
             <p className="lead">把报销制度变成可版本化、可试算、可审计的规则。生效政策变更会立即作用于新评估，并记录 policy_id、version 与 clause_ref。</p>
           </div>
@@ -378,8 +377,11 @@ export function PolicyCenter() {
                 <section className="panel policy-detail" aria-label="政策详情与规则">
                   <div className="section-head">
                     <div>
-                      <p className="eyebrow">v{selected.version} · {statusLabel(selected.status)}</p>
-                      <h2>{selected.name}</h2>
+                      <div className="policy-title-line">
+                        <h2>{selected.name}</h2>
+                        <span className="pill info">v{selected.version}</span>
+                        <span className={`pill ${selected.status === "active" ? "ok" : selected.status === "draft" ? "warn" : ""}`}>{statusLabel(selected.status)}</span>
+                      </div>
                       <p className="muted policy-meta">
                         生效 {selected.effective_from || "不限"} → {selected.effective_to || "长期"} · 来源 {selected.source_doc || "manual"}
                       </p>
@@ -455,7 +457,6 @@ export function PolicyCenter() {
                 <section className="panel policy-simulator" aria-label="政策试算">
                   <div className="section-head">
                     <div>
-                      <p className="eyebrow">Dry Run</p>
                       <h2>政策试算</h2>
                       <p className="muted">选择一张历史票据或直接编辑字段，查看所选政策版本命中哪些规则与条款。</p>
                     </div>
@@ -465,7 +466,7 @@ export function PolicyCenter() {
                   </div>
                   <div className="sim-grid">
                     <div className="sim-form">
-                      <label className="field field-full">
+                      <div className="field field-full">
                         <span>选择票据</span>
                         <GlassSelect
                           ariaLabel="选择票据"
@@ -479,7 +480,7 @@ export function PolicyCenter() {
                             }))
                           ]}
                         />
-                      </label>
+                      </div>
                       <label className="field field-full">
                         <span>票据字段 JSON（可修改金额/日期/抬头后复算）</span>
                         <textarea rows={11} value={simFields} onChange={(event) => setSimFields(event.target.value)} placeholder='{"document_type":"发票","seller_name":"...","total_amount":2388,...}' />
@@ -564,29 +565,28 @@ export function PolicyCenter() {
           <section className="dialog policy-dialog" role="dialog" aria-modal="true" aria-label="编辑规则">
             <div className="section-head">
               <div>
-                <p className="eyebrow">{ruleEditor.mode === "create" ? "New Rule" : "Edit Rule"}</p>
                 <h2>{ruleEditor.mode === "create" ? "新增规则" : "编辑规则"}</h2>
               </div>
               <button className="btn btn-ghost btn-inline" type="button" aria-label="关闭规则编辑" onClick={() => setRuleEditor(null)}><X size={16} /></button>
             </div>
             <div className="policy-form-grid">
               <label className="field"><span>rule_key</span><input value={ruleEditor.rule_key} onChange={(event) => setRuleEditor({...ruleEditor, rule_key: event.target.value})} placeholder="meal_threshold" /></label>
-              <label className="field"><span>规则类型 type</span>
+              <div className="field"><span>规则类型 type</span>
                 <GlassSelect
                   ariaLabel="规则类型 type"
                   value={ruleEditor.type}
                   onChange={(value) => setRuleEditor({...ruleEditor, type: value})}
                   options={RULE_TYPES.map(([value, label]) => ({value, label}))}
                 />
-              </label>
-              <label className="field"><span>效果 effect</span>
+              </div>
+              <div className="field"><span>效果 effect</span>
                 <GlassSelect
                   ariaLabel="效果 effect"
                   value={ruleEditor.effect}
                   onChange={(value) => setRuleEditor({...ruleEditor, effect: value})}
                   options={EFFECTS.map(([value, label]) => ({value, label}))}
                 />
-              </label>
+              </div>
               <label className="field"><span>优先级 priority（越大越先）</span><input value={ruleEditor.priority} onChange={(event) => setRuleEditor({...ruleEditor, priority: event.target.value})} /></label>
               <label className="field field-full"><span>条款引用 clause_ref</span><input value={ruleEditor.clause_ref} onChange={(event) => setRuleEditor({...ruleEditor, clause_ref: event.target.value})} placeholder="第 5.3 条 ..." /></label>
               <label className="field field-full"><span>文案模板 message_template</span><input value={ruleEditor.message_template} onChange={(event) => setRuleEditor({...ruleEditor, message_template: event.target.value})} placeholder="例如：{category} 类金额超过建议阈值 {threshold:.2f} 元" /></label>
@@ -607,7 +607,6 @@ export function PolicyCenter() {
           <section className="dialog policy-dialog" role="dialog" aria-modal="true" aria-label="新建政策草稿">
             <div className="section-head">
               <div>
-                <p className="eyebrow">Draft Version</p>
                 <h2>新建政策草稿</h2>
               </div>
               <button className="btn btn-ghost btn-inline" type="button" aria-label="关闭新建政策" onClick={() => setCreateState(null)}><X size={16} /></button>

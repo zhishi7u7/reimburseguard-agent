@@ -54,11 +54,10 @@ export function FieldTracePanel({document}: {document: DocumentRecord}) {
     <section className="panel field-trace-panel" aria-label="原件字段溯源">
       <div className="section-head">
         <div>
-          <p className="eyebrow">Source Trace</p>
           <h2><ScanSearch size={18} /> 原件片段溯源</h2>
           <p className="muted">选择字段或点击风险 evidence 中的字段，在 OCR 原文中高亮定位来源。</p>
         </div>
-        <label className="field trace-select">
+        <div className="field trace-select">
           <span>定位字段</span>
           <GlassSelect
             ariaLabel="选择溯源字段"
@@ -66,7 +65,7 @@ export function FieldTracePanel({document}: {document: DocumentRecord}) {
             onChange={setField}
             options={FIELD_OPTIONS.map(([value, label]) => ({value, label: `${label} · ${value}`}))}
           />
-        </label>
+        </div>
       </div>
       {traceQuery.isLoading ? (
         <p className="muted">正在检索 OCR 原文…</p>
@@ -117,7 +116,6 @@ export function InvoiceVerifyPanel({document}: {document: DocumentRecord}) {
     <section className="panel invoice-verify-panel" aria-label="发票查验">
       <div className="section-head">
         <div>
-          <p className="eyebrow">Invoice Verification</p>
           <h2><BadgeCheck size={18} /> 发票查验</h2>
           <p className="muted">当前默认使用本地 mock 查验器；可切换外部 HTTP 查验，查验失败会阻断自动提交并写入审计。</p>
         </div>
@@ -234,7 +232,6 @@ export function ReviewWorkflowCard({document, onChanged}: {document: DocumentRec
     <section className="panel review-workflow-card" aria-label="复核协同与申诉">
       <div className="section-head">
         <div>
-          <p className="eyebrow">Review Workflow</p>
           <h2><ClipboardList size={18} /> 复核协同与员工申诉</h2>
           <p className="muted">
             当前身份：<b>{actor.name}</b>（{actor.role}）· 处理人 {document.assigned_to || "未认领"} · 复核状态 {document.review_status || "open"}
@@ -246,7 +243,7 @@ export function ReviewWorkflowCard({document, onChanged}: {document: DocumentRec
       {canReview ? (
         <div className="workflow-action-area">
           <div className="workflow-top-row">
-            <label className="field">
+            <div className="field">
               <span>快捷意见模板</span>
               <GlassSelect
                 ariaLabel="快捷意见模板"
@@ -257,7 +254,7 @@ export function ReviewWorkflowCard({document, onChanged}: {document: DocumentRec
                   ...templates.map((item) => ({value: item.id, label: item.title}))
                 ]}
               />
-            </label>
+            </div>
             <label className="field">
               <span>指派给（财务同事）</span>
               <input value={assignee} onChange={(event) => setAssignee(event.target.value)} placeholder="例如：王审核" />

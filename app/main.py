@@ -785,6 +785,14 @@ def create_app(
     app.state.notifications = notifications
     app.state.task_center = task_center
     app.router.add_event_handler("shutdown", task_center.shutdown)
+
+    @app.middleware("http")
+    async def disable_shell_cache(request: Request, call_next):
+        response = await call_next(request)
+        path = request.url.path
+        if path == "/" or path.startswith("/documents/") or path.startswith("/expense"):
+            response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate"
+        return response
     app.mount("/static", StaticFiles(directory=str(BASE_DIR / "static")), name="static")
     app.mount("/screenshots", StaticFiles(directory=str(settings.screenshot_dir)), name="screenshots")
 

@@ -64,7 +64,6 @@ export function PolicyDraftPanel() {
     <section className="panel policy-draft-panel" aria-label="政策文档转草稿">
       <div className="section-head">
         <div>
-          <p className="eyebrow">Document → Policy Draft</p>
           <h2>政策文档生成草稿</h2>
           <p className="muted">上传 md / txt / pdf / yaml 政策文档，由 LLM 或规则解析生成可执行规则草稿。仅保存为草稿，绝不会自动激活。</p>
         </div>

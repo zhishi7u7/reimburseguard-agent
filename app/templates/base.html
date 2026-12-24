@@ -3,51 +3,103 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#F2F7FE">
   <title>{{ title or "ReimburseGuard 智票风控 Agent" }}</title>
-  <link rel="stylesheet" href="/static/styles.css">
+  <link rel="stylesheet" href="/static/styles.css?v=20261224-blue">
 </head>
-<body>
+<body class="static-page">
   <div class="lg-scene" aria-hidden="true">
-    <svg viewBox="0 0 1440 300" preserveAspectRatio="none">
+    <svg viewBox="0 0 1440 900" preserveAspectRatio="xMidYMid slice">
       <defs>
         <linearGradient id="formSceneGrad" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0" stop-color="#e7f0ed" />
-          <stop offset="0.55" stop-color="#f1f4f1" />
-          <stop offset="1" stop-color="#f3f2ed" />
+          <stop offset="0" stop-color="#e8f2ff" />
+          <stop offset="0.52" stop-color="#f3f8ff" />
+          <stop offset="1" stop-color="#f2f7fe" />
         </linearGradient>
-        <radialGradient id="formSceneGlow" cx="0.78" cy="0.16" r="0.62">
-          <stop offset="0" stop-color="#c3dcd5" stop-opacity="0.82" />
-          <stop offset="1" stop-color="#e4efeb" stop-opacity="0" />
+        <radialGradient id="formSceneGlow" cx="0.8" cy="0.08" r="0.72">
+          <stop offset="0" stop-color="#93c5fd" stop-opacity="0.46" />
+          <stop offset="1" stop-color="#dbeafe" stop-opacity="0" />
+        </radialGradient>
+        <radialGradient id="formSceneSea" cx="0.08" cy="0.42" r="0.62">
+          <stop offset="0" stop-color="#1d4ed8" stop-opacity="0.16" />
+          <stop offset="1" stop-color="#1d4ed8" stop-opacity="0" />
         </radialGradient>
       </defs>
-      <rect width="1440" height="300" fill="url(#formSceneGrad)" />
-      <rect width="1440" height="300" fill="url(#formSceneGlow)" />
-      <g fill="none" stroke="rgba(37,65,74,0.18)" stroke-width="1.3">
+      <rect width="1440" height="900" fill="url(#formSceneGrad)" />
+      <rect width="1440" height="900" fill="url(#formSceneGlow)" />
+      <rect width="1440" height="900" fill="url(#formSceneSea)" />
+      <g fill="none" stroke="rgba(37,99,235,0.15)" stroke-width="1.2">
         <path d="M-40 70 C 180 22, 340 118, 560 78 S 940 18, 1160 74 S 1370 118, 1500 56" />
         <path d="M-40 110 C 190 64, 330 154, 570 114 S 960 54, 1170 108 S 1370 148, 1500 92" />
         <path d="M-40 154 C 170 110, 360 190, 590 150 S 980 100, 1190 146 S 1390 184, 1500 132" />
+        <path d="M-40 204 C 160 158, 390 236, 620 196 S 1000 146, 1220 192 S 1400 226, 1500 176" />
       </g>
-      <g fill="none" stroke="rgba(37,65,74,0.065)" stroke-width="1">
-        <line x1="0" y1="64" x2="1440" y2="64" /><line x1="0" y1="142" x2="1440" y2="142" /><line x1="0" y1="220" x2="1440" y2="220" />
-        <line x1="180" y1="0" x2="240" y2="300" /><line x1="480" y1="0" x2="540" y2="300" /><line x1="780" y1="0" x2="840" y2="300" /><line x1="1080" y1="0" x2="1140" y2="300" />
+      <g fill="none" stroke="rgba(15,39,66,0.055)" stroke-width="1">
+        <line x1="0" y1="94" x2="1440" y2="94" /><line x1="0" y1="188" x2="1440" y2="188" /><line x1="0" y1="282" x2="1440" y2="282" />
+        <line x1="180" y1="0" x2="240" y2="900" /><line x1="480" y1="0" x2="540" y2="900" /><line x1="780" y1="0" x2="840" y2="900" /><line x1="1080" y1="0" x2="1140" y2="900" />
       </g>
     </svg>
   </div>
-  <header class="topbar">
-    <a class="brand" href="/">
-      <span class="brand-mark">盾</span>
-      <span class="brand-text">
-        <strong>ReimburseGuard</strong>
-        <small>智票风控 Agent</small>
-      </span>
-    </a>
-    <nav class="nav">
-      <a href="/">处理台</a>
-      <a href="/expense/new">报销表单</a>
-    </nav>
-  </header>
-  <main>
-    {% block content %}{% endblock %}
-  </main>
+  <div class="app-frame">
+    <aside class="sidebar">
+      <a class="brand" href="/">
+        <span class="brand-mark">盾</span>
+        <span class="brand-text">
+          <strong>ReimburseGuard</strong>
+          <small>智票风控 Agent</small>
+        </span>
+      </a>
+      <div class="sidebar-context">
+        <span>当前工作空间</span>
+        <strong>企业费控中心</strong>
+        <small>财务共享 · 2026 年度</small>
+      </div>
+      <nav class="side-nav" aria-label="主导航">
+        <p class="side-nav-group">总览</p>
+        <a class="side-link" href="/">
+          <svg class="side-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="7" height="9" x="3" y="3" rx="1"/><rect width="7" height="5" x="14" y="3" rx="1"/><rect width="7" height="9" x="14" y="12" rx="1"/><rect width="7" height="5" x="3" y="16" rx="1"/></svg>
+          <span>处理台</span>
+        </a>
+        <p class="side-nav-group">政策与风控</p>
+        <a class="side-link" href="/policies">
+          <svg class="side-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></svg>
+          <span>政策中心</span>
+        </a>
+        <a class="side-link" href="/precheck">
+          <svg class="side-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="8" height="4" x="8" y="2" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="m9 14 2 2 4-4"/></svg>
+          <span>报销预检</span>
+        </a>
+        <a class="side-link {% if request.url.path.startswith('/expense') %}is-active{% endif %}" href="/expense/new" target="_top">
+          <svg class="side-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/></svg>
+          <span>智能表单</span>
+        </a>
+        <p class="side-nav-group">运营与审计</p>
+        <a class="side-link" href="/tasks">
+          <svg class="side-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m3 17 2 2 4-4"/><path d="m3 7 2 2 4-4"/><path d="M13 6h8"/><path d="M13 12h8"/><path d="M13 18h8"/></svg>
+          <span>任务中心</span>
+        </a>
+        <a class="side-link" href="/audit">
+          <svg class="side-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h6"/><circle cx="11" cy="14" r="3"/><path d="m21 21-2.5-2.5"/></svg>
+          <span>审计日志</span>
+        </a>
+      </nav>
+      <div class="sidebar-footer">
+        <div class="system-status"><span class="status-dot"></span><span>风控引擎运行中</span></div>
+        <small style="font-size:12px">Enterprise Workspace · v2.4</small>
+      </div>
+    </aside>
+    <div class="app-main">
+      <header class="workbench-header">
+        <div class="workbench-title">
+          <span>ENTERPRISE EXPENSE CONTROL</span>
+          <strong>智能费控工作台</strong>
+        </div>
+        <div class="header-chip">财务管理员</div>
+      </header>
+      <main>
+        {% block content %}{% endblock %}
+      </main>
+    </div>
+  </div>
 </body>
 </html>

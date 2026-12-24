@@ -193,7 +193,6 @@ export function Dashboard() {
       <section className="panel upload-hero">
         <div className="section-head">
           <div>
-            <p className="eyebrow">Agentic Expense Automation</p>
             <h1>上传票据</h1>
             <p className="lead">上传时先完成 OCR 入队，再由 Agent 理解字段、匹配、校验与提交。</p>
           </div>
@@ -279,11 +278,11 @@ export function Dashboard() {
           </div>
         </div>
         <div className="filters">
-          <label>
+          <div className="filter-field">
             <span className="muted"><Search size={14} /> 搜索</span>
             <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="商户或文件名" />
-          </label>
-          <label>
+          </div>
+          <div className="filter-field">
             <span className="muted"><SlidersHorizontal size={14} /> 政策</span>
             <GlassSelect
               ariaLabel="政策"
@@ -297,8 +296,8 @@ export function Dashboard() {
                 {value: "unchecked", label: "未校验"}
               ]}
             />
-          </label>
-          <label>
+          </div>
+          <div className="filter-field">
             <span className="muted">排序</span>
             <GlassSelect
               ariaLabel="排序"
@@ -311,8 +310,8 @@ export function Dashboard() {
                 {value: "amount_asc", label: "金额从低到高"}
               ]}
             />
-          </label>
-          <label>
+          </div>
+          <div className="filter-field">
             <span className="muted">风险等级</span>
             <GlassSelect
               ariaLabel="风险等级"
@@ -326,8 +325,8 @@ export function Dashboard() {
                 {value: "none", label: "未评估"}
               ]}
             />
-          </label>
-          <label>
+          </div>
+          <div className="filter-field">
             <span className="muted">复核状态</span>
             <GlassSelect
               ariaLabel="复核状态"
@@ -344,15 +343,15 @@ export function Dashboard() {
                 {value: "rejected", label: "已退回"}
               ]}
             />
-          </label>
-          <label>
+          </div>
+          <div className="filter-field">
             <span className="muted">开始日期</span>
             <input type="date" value={dateFrom} onChange={(event) => setDateFrom(event.target.value)} />
-          </label>
-          <label>
+          </div>
+          <div className="filter-field">
             <span className="muted">结束日期</span>
             <input type="date" value={dateTo} onChange={(event) => setDateTo(event.target.value)} />
-          </label>
+          </div>
         </div>
         <div className="list">
           {documents.isLoading && <Skeleton rows={5} />}

@@ -47,7 +47,6 @@ export function PolicyReplayPanel({policies}: {policies: PolicyRecord[]}) {
     <section className="panel policy-replay-panel" aria-label="政策版本对比与影响重放">
       <div className="section-head">
         <div>
-          <p className="eyebrow">Version Diff & Replay</p>
           <h2>版本对比与批量重放</h2>
           <p className="muted">对比两个政策版本的规则差异，并在 30 条合成用例或当前票据库上重放，评估变更影响面。</p>
         </div>
@@ -62,7 +61,7 @@ export function PolicyReplayPanel({policies}: {policies: PolicyRecord[]}) {
         </Button>
       </div>
       <div className="replay-controls">
-        <label className="field">
+        <div className="field">
           <span>基准版本（旧）</span>
           <GlassSelect
             ariaLabel="基准政策版本"
@@ -70,8 +69,8 @@ export function PolicyReplayPanel({policies}: {policies: PolicyRecord[]}) {
             onChange={setBaseId}
             options={policies.map((policy) => ({value: policy.id, label: `${policy.name} · v${policy.version} · ${policy.status}`}))}
           />
-        </label>
-        <label className="field">
+        </div>
+        <div className="field">
           <span>目标版本（新）</span>
           <GlassSelect
             ariaLabel="目标政策版本"
@@ -79,8 +78,8 @@ export function PolicyReplayPanel({policies}: {policies: PolicyRecord[]}) {
             onChange={setTargetId}
             options={policies.map((policy) => ({value: policy.id, label: `${policy.name} · v${policy.version} · ${policy.status}`}))}
           />
-        </label>
-        <label className="field">
+        </div>
+        <div className="field">
           <span>重放数据集</span>
           <GlassSelect
             ariaLabel="重放数据集"
@@ -91,7 +90,7 @@ export function PolicyReplayPanel({policies}: {policies: PolicyRecord[]}) {
               {value: "documents", label: "当前票据库"}
             ]}
           />
-        </label>
+        </div>
       </div>
 
       {result && (

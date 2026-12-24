@@ -1,32 +1,103 @@
 {% extends "base.html" %}
-{% set title = "ReimburseGuard 智票风控 Agent - 报销表单" %}
+{% set title = "ReimburseGuard 智票风控 Agent - 智能表单" %}
 {% block content %}
-<section class="workspace">
-  <form class="panel expense-form" action="/expense/submit" method="post">
-    <div class="section-head">
-      <div>
-        <p class="eyebrow">Expense Form</p>
-        <h1>报销登记</h1>
+<section class="workspace expense-workspace">
+  <div class="expense-page-head">
+    <div>
+      <h1>智能表单 · 确认报销信息</h1>
+      <p class="lead">请核对票面字段与报销信息。确认无误后提交，系统会生成正式报销回执与审计记录。</p>
+    </div>
+    <a class="ghost" href="/">返回处理台</a>
+  </div>
+
+  <div class="expense-layout">
+    <form class="panel expense-form" action="/expense/submit" method="post" id="expense-form">
+      <div class="form-section">
+        <div class="form-section-head">
+          <div>
+            <h2>票据身份</h2>
+            <p class="muted">用于关联原始票据与查验报销记录。</p>
+          </div>
+        </div>
+        <div class="field-grid">
+          <label class="form-field"><span>文档 ID</span><input name="document_id" placeholder="文档 ID" /></label>
+          <label class="form-field"><span>票据类型</span><input name="document_type" placeholder="票据类型" /></label>
+          <label class="form-field"><span>销售方 / 商户</span><input name="seller_name" placeholder="销售方/商户" /></label>
+          <label class="form-field"><span>发票代码</span><input name="invoice_code" placeholder="发票代码" /></label>
+          <label class="form-field"><span>发票号码</span><input name="invoice_number" placeholder="发票号码" /></label>
+          <label class="form-field"><span>开票日期</span><input name="issue_date" placeholder="开票日期" /></label>
+        </div>
       </div>
-      <button class="primary" data-testid="submit-expense" type="submit">提交</button>
-    </div>
-    <div class="field-grid">
-      <input name="document_id" placeholder="文档 ID">
-      <input name="document_type" placeholder="票据类型">
-      <input name="seller_name" placeholder="销售方/商户">
-      <input name="invoice_code" placeholder="发票代码">
-      <input name="invoice_number" placeholder="发票号码">
-      <input name="issue_date" placeholder="开票日期">
-      <input name="buyer_name" placeholder="购买方">
-      <input name="buyer_tax_id" placeholder="税号">
-      <input name="subtotal_amount" placeholder="金额">
-      <input name="tax_amount" placeholder="税额">
-      <input name="total_amount" placeholder="总金额">
-      <input name="category" placeholder="消费类别">
-      <input name="payment_method" placeholder="支付方式">
-      <textarea name="line_items" placeholder="明细"></textarea>
-      <textarea name="notes" placeholder="备注"></textarea>
-    </div>
-  </form>
+
+      <div class="form-section">
+        <div class="form-section-head">
+          <div>
+            <h2>购买方与金额</h2>
+            <p class="muted">购买方抬头与金额将用于合规留痕。</p>
+          </div>
+        </div>
+        <div class="field-grid">
+          <label class="form-field"><span>购买方</span><input name="buyer_name" placeholder="购买方" /></label>
+          <label class="form-field"><span>税号</span><input name="buyer_tax_id" placeholder="税号" /></label>
+          <label class="form-field"><span>金额（不含税）</span><input name="subtotal_amount" placeholder="金额" inputmode="decimal" /></label>
+          <label class="form-field"><span>税额</span><input name="tax_amount" placeholder="税额" inputmode="decimal" /></label>
+          <label class="form-field"><span>总金额</span><input name="total_amount" placeholder="总金额" inputmode="decimal" /></label>
+          <label class="form-field"><span>消费类别</span><input name="category" placeholder="消费类别" /></label>
+          <label class="form-field"><span>支付方式</span><input name="payment_method" placeholder="支付方式" /></label>
+        </div>
+      </div>
+
+      <div class="form-section">
+        <div class="form-section-head">
+          <div>
+            <h2>明细与备注</h2>
+            <p class="muted">补充项目明细与业务说明，便于财务复核。</p>
+          </div>
+        </div>
+        <div class="field-grid">
+          <label class="form-field form-field-full"><span>明细</span><textarea name="line_items" placeholder="明细"></textarea></label>
+          <label class="form-field form-field-full"><span>备注</span><textarea name="notes" placeholder="备注"></textarea></label>
+        </div>
+      </div>
+
+      <div class="form-submit-bar">
+        <p class="muted">提交即表示你已核对以上信息，并同意进入报销留痕流程。</p>
+        <button class="primary submit-primary" data-testid="submit-expense" id="submit-expense" type="submit">
+          <span class="submit-label">确认并提交报销单</span>
+        </button>
+      </div>
+    </form>
+
+    <aside class="expense-side">
+      <section class="panel side-card">
+        <h2>提交前检查</h2>
+        <ul class="check-list">
+          <li><span>1</span><div><strong>核对票面信息</strong><small>商户名称、发票号码、日期与金额需与原件一致。</small></div></li>
+          <li><span>2</span><div><strong>确认购买方抬头</strong><small>购买方名称与税号需属于公司抬头档案。</small></div></li>
+          <li><span>3</span><div><strong>补充业务明细</strong><small>大额或异常票据建议填写事由，方便财务复核。</small></div></li>
+        </ul>
+      </section>
+      <section class="panel side-card receipt-hint">
+        <div class="hint-icon">✓</div>
+        <div>
+          <h2>提交成功反馈</h2>
+          <p class="muted">点击提交后，页面会立即进入成功回执页，展示报销编号与关键字段摘要，并支持继续登记或返回处理台。</p>
+        </div>
+      </section>
+    </aside>
+  </div>
 </section>
+<script>
+  (function () {
+    var form = document.getElementById("expense-form");
+    var button = document.getElementById("submit-expense");
+    if (!form || !button) return;
+    form.addEventListener("submit", function () {
+      button.disabled = true;
+      button.classList.add("is-submitting");
+      var label = button.querySelector(".submit-label");
+      if (label) label.textContent = "正在提交并生成回执…";
+    });
+  })();
+</script>
 {% endblock %}

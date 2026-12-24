@@ -79,7 +79,6 @@ export function Precheck() {
       <section className="panel policy-hero">
         <div className="section-head">
           <div>
-            <p className="eyebrow">Employee Self-Check</p>
             <h1>报销前预检</h1>
             <p className="lead">员工在正式提交前先跑一遍字段完整性、风险、政策与外币折算检查，提前发现缺件、重复、超标准与预算问题。</p>
           </div>
@@ -102,22 +101,22 @@ export function Precheck() {
             <label className="field"><span>发票号码</span><input value={form.invoice_number} onChange={(e) => set("invoice_number", e.target.value)} /></label>
             <label className="field"><span>开票日期</span><input value={form.issue_date} onChange={(e) => set("issue_date", e.target.value)} placeholder="YYYY-MM-DD" /></label>
             <label className="field"><span>价税合计</span><input value={form.total_amount} onChange={(e) => set("total_amount", e.target.value)} /></label>
-            <label className="field"><span>消费类别</span>
+            <div className="field"><span>消费类别</span>
               <GlassSelect
                 ariaLabel="消费类别"
                 value={form.category}
                 onChange={(value) => set("category", value)}
                 options={CATEGORIES.map((item) => ({value: item, label: item}))}
               />
-            </label>
-            <label className="field"><span>币种</span>
+            </div>
+            <div className="field"><span>币种</span>
               <GlassSelect
                 ariaLabel="币种"
                 value={form.currency}
                 onChange={(value) => set("currency", value)}
                 options={CURRENCIES.map((item) => ({value: item, label: item}))}
               />
-            </label>
+            </div>
             <label className="field"><span>购买方名称</span><input value={form.buyer_name} onChange={(e) => set("buyer_name", e.target.value)} /></label>
             <label className="field"><span>购买方税号</span><input value={form.buyer_tax_id} onChange={(e) => set("buyer_tax_id", e.target.value)} /></label>
             <label className="field"><span>支付方式</span><input value={form.payment_method} onChange={(e) => set("payment_method", e.target.value)} /></label>

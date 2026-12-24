@@ -309,9 +309,8 @@ export function Review() {
     <main className="workspace">
       <section className="panel review-head">
         <div>
-          <p className="eyebrow">{document.filename}</p>
           <h1>{document.fields.seller_name || (document.processing_stage === "uploaded" ? "待理解字段票据" : "待审核票据")}</h1>
-          <small>{document.created_at} · {document.source_channel}</small>
+          <small>{document.filename} · {document.created_at} · {document.source_channel}</small>
         </div>
         <div className="actions">
           <Link className="btn btn-ghost" to="/">返回处理台</Link>

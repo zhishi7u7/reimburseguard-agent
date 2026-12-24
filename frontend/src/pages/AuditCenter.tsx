@@ -53,7 +53,6 @@ export function AuditCenter() {
       <section className="panel policy-hero">
         <div className="section-head">
           <div>
-            <p className="eyebrow">Audit Trail</p>
             <h1>审计日志检索</h1>
             <p className="lead">按关键词、事件类型、日期、操作人检索全量留痕；支持导出 CSV 用于内控复核。</p>
           </div>
@@ -72,7 +71,7 @@ export function AuditCenter() {
             <span>关键词</span>
             <input value={q} onChange={(event) => setQ(event.target.value)} placeholder="票据号 / 文件名 / 原因 / 操作人" />
           </label>
-          <label className="field">
+          <div className="field">
             <span>事件类型</span>
             <GlassSelect
               ariaLabel="事件类型"
@@ -80,7 +79,7 @@ export function AuditCenter() {
               onChange={setEventType}
               options={EVENT_OPTIONS.map(([value, label]) => ({value, label}))}
             />
-          </label>
+          </div>
           <label className="field">
             <span>开始日期</span>
             <input type="date" value={dateFrom} onChange={(event) => setDateFrom(event.target.value)} />

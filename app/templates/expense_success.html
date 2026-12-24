@@ -3,15 +3,30 @@
 {% block content %}
 <section class="workspace">
   <div class="panel success" data-testid="success">
-    <p class="eyebrow">Submitted</p>
+    <div class="success-mark" aria-hidden="true">✓</div>
     <h1>报销记录已提交</h1>
+    <p class="lead">系统已确认本次报销并生成唯一回执编号，以下为本次提交的关键信息摘要。</p>
+
+    <div class="receipt-number">
+      <span>报销回执编号</span>
+      <strong>{{ record.id }}</strong>
+      <small>提交时间 {{ record.created_at }}</small>
+    </div>
+
     <dl class="summary">
-      <div><dt>销售方</dt><dd>{{ record.seller_name }}</dd></div>
-      <div><dt>发票号码</dt><dd>{{ record.invoice_number }}</dd></div>
-      <div><dt>总金额</dt><dd>{{ "%.2f"|format(record.total_amount or 0) }}</dd></div>
-      <div><dt>类别</dt><dd>{{ record.category }}</dd></div>
+      <div><dt>销售方</dt><dd>{{ record.seller_name or "—" }}</dd></div>
+      <div><dt>发票号码</dt><dd>{{ record.invoice_number or "—" }}</dd></div>
+      <div><dt>总金额</dt><dd>¥{{ "%.2f"|format(record.total_amount or 0) }}</dd></div>
+      <div><dt>消费类别</dt><dd>{{ record.category or "—" }}</dd></div>
+      <div><dt>开票日期</dt><dd>{{ record.issue_date or "—" }}</dd></div>
+      <div><dt>支付方式</dt><dd>{{ record.payment_method or "—" }}</dd></div>
     </dl>
-    <a class="primary link-button" href="/">返回处理台</a>
+
+    <div class="success-actions">
+      <a class="primary link-button" href="/expense/new">继续登记下一张</a>
+      <a class="ghost link-button" href="/">返回处理台</a>
+    </div>
+    <p class="success-foot muted">此次提交已写入财务留痕，可在处理台或审计日志中继续追踪。</p>
   </div>
 </section>
 {% endblock %}

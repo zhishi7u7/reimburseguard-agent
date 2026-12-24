@@ -103,7 +103,6 @@ export function TaskCenter() {
       <section className="panel policy-hero">
         <div className="section-head">
           <div>
-            <p className="eyebrow">Async Task Center</p>
             <h1>异步任务中心</h1>
             <p className="lead">批量上传先做 OCR 入队，耗时的 LLM 字段理解与 Agent 处理进入后台队列；任务进度、失败项与重试均留痕。</p>
           </div>
@@ -115,7 +114,6 @@ export function TaskCenter() {
         <section className="panel" aria-label="批量上传任务">
           <div className="section-head">
             <div>
-              <p className="eyebrow">Batch Upload</p>
               <h2><FileUp size={18} /> 批量上传票据</h2>
               <p className="muted">多选图片 / PDF / 文本小票，后台逐张执行 OCR，不阻塞页面。</p>
             </div>
@@ -161,7 +159,6 @@ export function TaskCenter() {
         <section className="panel" aria-label="批量 Agent 任务">
           <div className="section-head">
             <div>
-              <p className="eyebrow">Batch Agent</p>
               <h2><Bot size={18} /> 批量交给 Agent</h2>
               <p className="muted">勾选尚未提交的票据，后台逐张运行字段理解、政策校验与风险拦截。</p>
             </div>
@@ -197,7 +194,6 @@ export function TaskCenter() {
       <section className="panel" aria-label="任务列表">
         <div className="section-head">
           <div>
-            <p className="eyebrow">Task Queue</p>
             <h2>任务队列</h2>
             <p className="muted">共 {tasks.length} 个任务；运行中任务每 2 秒自动刷新。</p>
           </div>
