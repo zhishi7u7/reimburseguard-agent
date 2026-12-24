@@ -1,0 +1,10 @@
+.git
+.venv
+node_modules
+frontend/node_modules
+data
+__pycache__
+.pytest_cache
+.env.local
+docs/assets
+eval/cases/receipts

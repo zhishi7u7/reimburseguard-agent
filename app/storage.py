@@ -115,6 +115,63 @@ class Storage:
                     error TEXT NOT NULL,
                     requires_confirmation INTEGER NOT NULL
                 );
+                CREATE TABLE IF NOT EXISTS background_tasks (
+                    id TEXT PRIMARY KEY,
+                    type TEXT NOT NULL,
+                    status TEXT NOT NULL,
+                    payload_json TEXT NOT NULL DEFAULT '{}',
+                    total INTEGER NOT NULL DEFAULT 0,
+                    completed INTEGER NOT NULL DEFAULT 0,
+                    failed INTEGER NOT NULL DEFAULT 0,
+                    result_json TEXT NOT NULL DEFAULT '{}',
+                    error TEXT NOT NULL DEFAULT '',
+                    created_at TEXT NOT NULL,
+                    updated_at TEXT NOT NULL
+                );
+                CREATE TABLE IF NOT EXISTS task_items (
+                    id TEXT PRIMARY KEY,
+                    task_id TEXT NOT NULL,
+                    idx INTEGER NOT NULL,
+                    name TEXT NOT NULL,
+                    status TEXT NOT NULL DEFAULT 'pending',
+                    document_id TEXT,
+                    message TEXT NOT NULL DEFAULT '',
+                    updated_at TEXT NOT NULL
+                );
+                CREATE TABLE IF NOT EXISTS notifications (
+                    id TEXT PRIMARY KEY,
+                    created_at TEXT NOT NULL,
+                    kind TEXT NOT NULL DEFAULT 'system',
+                    level TEXT NOT NULL DEFAULT 'info',
+                    title TEXT NOT NULL,
+                    message TEXT NOT NULL DEFAULT '',
+                    document_id TEXT,
+                    task_id TEXT,
+                    link TEXT NOT NULL DEFAULT '',
+                    read INTEGER NOT NULL DEFAULT 0
+                );
+                CREATE TABLE IF NOT EXISTS review_actions (
+                    id TEXT PRIMARY KEY,
+                    document_id TEXT NOT NULL,
+                    created_at TEXT NOT NULL,
+                    actor TEXT NOT NULL,
+                    role TEXT NOT NULL,
+                    action TEXT NOT NULL,
+                    note TEXT NOT NULL DEFAULT '',
+                    assignee TEXT NOT NULL DEFAULT ''
+                );
+                CREATE TABLE IF NOT EXISTS appeals (
+                    id TEXT PRIMARY KEY,
+                    document_id TEXT NOT NULL,
+                    created_at TEXT NOT NULL,
+                    updated_at TEXT NOT NULL,
+                    status TEXT NOT NULL DEFAULT 'pending',
+                    reason TEXT NOT NULL,
+                    requested_by TEXT NOT NULL DEFAULT '',
+                    resolved_by TEXT NOT NULL DEFAULT '',
+                    resolution TEXT NOT NULL DEFAULT '',
+                    resolved_at TEXT NOT NULL DEFAULT ''
+                );
                 """
             )
             self._ensure_document_columns(conn)
@@ -150,6 +207,12 @@ class Storage:
             "days": "REAL",
             "person_count": "INTEGER",
             "total_reimbursement_amount": "REAL",
+            "department": "TEXT NOT NULL DEFAULT ''",
+            "cost_center": "TEXT NOT NULL DEFAULT ''",
+            "project_code": "TEXT NOT NULL DEFAULT ''",
+            "assigned_to": "TEXT NOT NULL DEFAULT ''",
+            "review_status": "TEXT NOT NULL DEFAULT 'open'",
+            "verification_json": "TEXT NOT NULL DEFAULT '{}'",
         }
         for name, definition in columns.items():
             if name not in existing:
@@ -804,6 +867,9 @@ class Storage:
         if "evaluation_date" in context:
             raw_date = str(context.get("evaluation_date") or "").strip()
             fields["evaluation_date"] = raw_date or None
+        for key in ("department", "cost_center", "project_code"):
+            if key in context:
+                fields[key] = str(context.get(key) or "").strip()
         for key, column in (
             ("nights", "nights"),
             ("days", "days"),
@@ -1171,10 +1237,412 @@ class Storage:
             ).fetchall()
         return [self._agent_step_from_row(row) for row in rows]
 
+    def update_document_verification(self, document_id: str, result: dict[str, Any]) -> dict[str, Any]:
+        self.get_document(document_id)
+        with self._lock, self.connect() as conn:
+            conn.execute(
+                "UPDATE documents SET verification_json = ? WHERE id = ?",
+                (json.dumps(result, ensure_ascii=False), document_id),
+            )
+        return self.get_document(document_id)
+
+    def update_document_review_state(
+        self,
+        document_id: str,
+        *,
+        assigned_to: str | None = None,
+        review_status: str | None = None,
+    ) -> dict[str, Any]:
+        self.get_document(document_id)
+        fields: dict[str, Any] = {}
+        if assigned_to is not None:
+            fields["assigned_to"] = assigned_to.strip()
+        if review_status is not None:
+            fields["review_status"] = review_status.strip() or "open"
+        if fields:
+            assignments = ", ".join(f"{column} = ?" for column in fields)
+            with self._lock, self.connect() as conn:
+                conn.execute(
+                    f"UPDATE documents SET {assignments} WHERE id = ?",
+                    (*fields.values(), document_id),
+                )
+        return self.get_document(document_id)
+
+    # ---------- background task center ----------
+
+    def create_task(
+        self,
+        task_type: str,
+        items: list[dict[str, Any]],
+        *,
+        payload: dict[str, Any] | None = None,
+        task_id: str | None = None,
+    ) -> dict[str, Any]:
+        task_id = task_id or uuid.uuid4().hex
+        created = now_iso()
+        with self._lock, self.connect() as conn:
+            conn.execute(
+                """
+                INSERT INTO background_tasks
+                (id, type, status, payload_json, total, completed, failed, result_json, error, created_at, updated_at)
+                VALUES (?, ?, ?, ?, ?, 0, 0, '{}', '', ?, ?)
+                """,
+                (
+                    task_id,
+                    task_type,
+                    "queued",
+                    json.dumps(payload or {}, ensure_ascii=False),
+                    len(items),
+                    created,
+                    created,
+                ),
+            )
+            for index, item in enumerate(items):
+                conn.execute(
+                    """
+                    INSERT INTO task_items (id, task_id, idx, name, status, document_id, message, updated_at)
+                    VALUES (?, ?, ?, ?, 'pending', ?, '', ?)
+                    """,
+                    (
+                        f"{task_id}-{index}",
+                        task_id,
+                        index,
+                        str(item.get("name") or item.get("filename") or f"item-{index + 1}"),
+                        item.get("document_id"),
+                        created,
+                    ),
+                )
+        return self.get_task(task_id)
+
+    def get_task(self, task_id: str) -> dict[str, Any]:
+        with self.connect() as conn:
+            row = conn.execute("SELECT * FROM background_tasks WHERE id = ?", (task_id,)).fetchone()
+            if not row:
+                raise KeyError(task_id)
+            items = conn.execute(
+                "SELECT * FROM task_items WHERE task_id = ? ORDER BY idx",
+                (task_id,),
+            ).fetchall()
+        return self._task_from_row(row, items)
+
+    def list_tasks(self, limit: int = 50) -> list[dict[str, Any]]:
+        with self.connect() as conn:
+            rows = conn.execute(
+                "SELECT * FROM background_tasks ORDER BY created_at DESC, rowid DESC LIMIT ?",
+                (limit,),
+            ).fetchall()
+        tasks: list[dict[str, Any]] = []
+        for row in rows:
+            with self.connect() as conn:
+                items = conn.execute(
+                    "SELECT * FROM task_items WHERE task_id = ? ORDER BY idx",
+                    (row["id"],),
+                ).fetchall()
+            tasks.append(self._task_from_row(row, items))
+        return tasks
+
+    def update_task(self, task_id: str, **changes: Any) -> dict[str, Any]:
+        allowed = {"status", "completed", "failed", "result", "error"}
+        fields: dict[str, Any] = {}
+        for key, value in changes.items():
+            if key not in allowed:
+                continue
+            if key == "result":
+                fields["result_json"] = json.dumps(value or {}, ensure_ascii=False)
+            else:
+                fields[key] = value
+        if fields:
+            fields["updated_at"] = now_iso()
+            assignments = ", ".join(f"{column} = ?" for column in fields)
+            with self._lock, self.connect() as conn:
+                conn.execute(
+                    f"UPDATE background_tasks SET {assignments} WHERE id = ?",
+                    (*fields.values(), task_id),
+                )
+        return self.get_task(task_id)
+
+    def update_task_item(
+        self,
+        task_id: str,
+        item_id: str,
+        *,
+        status: str,
+        document_id: str | None = None,
+        message: str = "",
+    ) -> dict[str, Any]:
+        with self._lock, self.connect() as conn:
+            conn.execute(
+                """
+                UPDATE task_items
+                SET status = ?, document_id = COALESCE(?, document_id), message = ?, updated_at = ?
+                WHERE id = ? AND task_id = ?
+                """,
+                (status, document_id, message, now_iso(), item_id, task_id),
+            )
+        return self.get_task(task_id)
+
+    def _task_from_row(self, row: sqlite3.Row, items: list[sqlite3.Row]) -> dict[str, Any]:
+        return {
+            "id": row["id"],
+            "type": row["type"],
+            "status": row["status"],
+            "payload": json.loads(row["payload_json"] or "{}"),
+            "total": int(row["total"] or 0),
+            "completed": int(row["completed"] or 0),
+            "failed": int(row["failed"] or 0),
+            "result": json.loads(row["result_json"] or "{}"),
+            "error": row["error"] or "",
+            "created_at": row["created_at"],
+            "updated_at": row["updated_at"],
+            "items": [
+                {
+                    "id": item["id"],
+                    "task_id": item["task_id"],
+                    "idx": int(item["idx"]),
+                    "name": item["name"],
+                    "status": item["status"],
+                    "document_id": item["document_id"],
+                    "message": item["message"] or "",
+                    "updated_at": item["updated_at"],
+                }
+                for item in items
+            ],
+        }
+
+    # ---------- notifications ----------
+
+    def create_notification(
+        self,
+        *,
+        kind: str,
+        title: str,
+        message: str = "",
+        level: str = "info",
+        document_id: str | None = None,
+        task_id: str | None = None,
+        link: str = "",
+    ) -> dict[str, Any]:
+        notification_id = uuid.uuid4().hex
+        created = now_iso()
+        with self._lock, self.connect() as conn:
+            conn.execute(
+                """
+                INSERT INTO notifications
+                (id, created_at, kind, level, title, message, document_id, task_id, link, read)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0)
+                """,
+                (notification_id, created, kind, level, title, message, document_id, task_id, link),
+            )
+        return self._notification_from_row(
+            self._get_notification_row(notification_id)
+        )
+
+    def _get_notification_row(self, notification_id: str) -> sqlite3.Row:
+        with self.connect() as conn:
+            row = conn.execute("SELECT * FROM notifications WHERE id = ?", (notification_id,)).fetchone()
+        if not row:
+            raise KeyError(notification_id)
+        return row
+
+    def list_notifications(self, *, limit: int = 30, unread_only: bool = False) -> list[dict[str, Any]]:
+        query = "SELECT * FROM notifications"
+        params: list[Any] = []
+        if unread_only:
+            query += " WHERE read = 0"
+        query += " ORDER BY created_at DESC, rowid DESC LIMIT ?"
+        params.append(limit)
+        with self.connect() as conn:
+            rows = conn.execute(query, params).fetchall()
+        return [self._notification_from_row(row) for row in rows]
+
+    def unread_notification_count(self) -> int:
+        with self.connect() as conn:
+            row = conn.execute("SELECT COUNT(*) AS count FROM notifications WHERE read = 0").fetchone()
+        return int(row["count"] or 0)
+
+    def mark_notification_read(self, notification_id: str) -> dict[str, Any]:
+        with self._lock, self.connect() as conn:
+            cursor = conn.execute("UPDATE notifications SET read = 1 WHERE id = ?", (notification_id,))
+            if cursor.rowcount == 0:
+                raise KeyError(notification_id)
+        return self._notification_from_row(self._get_notification_row(notification_id))
+
+    def mark_all_notifications_read(self) -> int:
+        with self._lock, self.connect() as conn:
+            cursor = conn.execute("UPDATE notifications SET read = 1 WHERE read = 0")
+        return cursor.rowcount or 0
+
+    def _notification_from_row(self, row: sqlite3.Row) -> dict[str, Any]:
+        return {
+            "id": row["id"],
+            "created_at": row["created_at"],
+            "kind": row["kind"],
+            "level": row["level"],
+            "title": row["title"],
+            "message": row["message"] or "",
+            "document_id": row["document_id"],
+            "task_id": row["task_id"],
+            "link": row["link"] or "",
+            "read": bool(row["read"]),
+        }
+
+    # ---------- review workflow ----------
+
+    def add_review_action(
+        self,
+        document_id: str,
+        *,
+        actor: str,
+        role: str,
+        action: str,
+        note: str = "",
+        assignee: str = "",
+    ) -> dict[str, Any]:
+        self.get_document(document_id)
+        action_id = uuid.uuid4().hex
+        created = now_iso()
+        with self._lock, self.connect() as conn:
+            conn.execute(
+                """
+                INSERT INTO review_actions (id, document_id, created_at, actor, role, action, note, assignee)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (action_id, document_id, created, actor, role, action, note.strip(), assignee.strip()),
+            )
+        return {
+            "id": action_id,
+            "document_id": document_id,
+            "created_at": created,
+            "actor": actor,
+            "role": role,
+            "action": action,
+            "note": note.strip(),
+            "assignee": assignee.strip(),
+        }
+
+    def list_review_actions(self, document_id: str | None = None, limit: int = 100) -> list[dict[str, Any]]:
+        query = "SELECT * FROM review_actions"
+        params: list[Any] = []
+        if document_id:
+            query += " WHERE document_id = ?"
+            params.append(document_id)
+        query += " ORDER BY created_at DESC, rowid DESC LIMIT ?"
+        params.append(limit)
+        with self.connect() as conn:
+            rows = conn.execute(query, params).fetchall()
+        return [
+            {
+                "id": row["id"],
+                "document_id": row["document_id"],
+                "created_at": row["created_at"],
+                "actor": row["actor"],
+                "role": row["role"],
+                "action": row["action"],
+                "note": row["note"],
+                "assignee": row["assignee"],
+            }
+            for row in rows
+        ]
+
+    # ---------- appeals ----------
+
+    def create_appeal(self, document_id: str, *, reason: str, requested_by: str) -> dict[str, Any]:
+        self.get_document(document_id)
+        clean_reason = reason.strip() or "员工对风险/政策结论有异议，申请复核"
+        appeal_id = uuid.uuid4().hex
+        created = now_iso()
+        with self._lock, self.connect() as conn:
+            conn.execute(
+                """
+                INSERT INTO appeals
+                (id, document_id, created_at, updated_at, status, reason, requested_by, resolved_by, resolution, resolved_at)
+                VALUES (?, ?, ?, ?, 'pending', ?, ?, '', '', '')
+                """,
+                (appeal_id, document_id, created, created, clean_reason, requested_by),
+            )
+        self.update_document_review_state(document_id, review_status="appealing")
+        self.record_audit_event(
+            document_id,
+            "appeal_submitted",
+            "员工提交报销申诉",
+            {"appeal_id": appeal_id, "reason": clean_reason, "requested_by": requested_by},
+        )
+        return self.get_appeal(appeal_id)
+
+    def get_appeal(self, appeal_id: str) -> dict[str, Any]:
+        with self.connect() as conn:
+            row = conn.execute("SELECT * FROM appeals WHERE id = ?", (appeal_id,)).fetchone()
+        if not row:
+            raise KeyError(appeal_id)
+        return self._appeal_from_row(row)
+
+    def list_appeals(self, document_id: str | None = None, limit: int = 100) -> list[dict[str, Any]]:
+        query = "SELECT * FROM appeals"
+        params: list[Any] = []
+        if document_id:
+            query += " WHERE document_id = ?"
+            params.append(document_id)
+        query += " ORDER BY created_at DESC, rowid DESC LIMIT ?"
+        params.append(limit)
+        with self.connect() as conn:
+            rows = conn.execute(query, params).fetchall()
+        return [self._appeal_from_row(row) for row in rows]
+
+    def resolve_appeal(self, appeal_id: str, *, status: str, resolution: str, resolved_by: str) -> dict[str, Any]:
+        if status not in {"approved", "rejected"}:
+            raise ValueError("status 必须为 approved 或 rejected")
+        appeal = self.get_appeal(appeal_id)
+        if appeal["status"] != "pending":
+            raise ValueError("该申诉已处理")
+        now = now_iso()
+        with self._lock, self.connect() as conn:
+            conn.execute(
+                """
+                UPDATE appeals SET status = ?, resolution = ?, resolved_by = ?, resolved_at = ?, updated_at = ?
+                WHERE id = ?
+                """,
+                (status, resolution.strip(), resolved_by, now, now, appeal_id),
+            )
+        doc_state = "resolved" if status == "approved" else "rejected"
+        self.update_document_review_state(appeal["document_id"], review_status=doc_state)
+        if status == "approved":
+            self.record_policy_exception(appeal["document_id"], resolution.strip() or appeal["reason"])
+        self.record_audit_event(
+            appeal["document_id"],
+            "appeal_resolved",
+            "财务已处理员工申诉",
+            {
+                "appeal_id": appeal_id,
+                "status": status,
+                "resolution": resolution.strip(),
+                "resolved_by": resolved_by,
+            },
+        )
+        return self.get_appeal(appeal_id)
+
+    def _appeal_from_row(self, row: sqlite3.Row) -> dict[str, Any]:
+        return {
+            "id": row["id"],
+            "document_id": row["document_id"],
+            "created_at": row["created_at"],
+            "updated_at": row["updated_at"],
+            "status": row["status"],
+            "reason": row["reason"],
+            "requested_by": row["requested_by"] or "",
+            "resolved_by": row["resolved_by"] or "",
+            "resolution": row["resolution"] or "",
+            "resolved_at": row["resolved_at"] or "",
+        }
+
     def reset_demo_data(self) -> dict[str, int]:
         """清空一次演示产生的业务数据，保留可复用的交易池和政策规则。"""
 
         tables = [
+            "appeals",
+            "review_actions",
+            "notifications",
+            "task_items",
+            "background_tasks",
             "agent_run_steps",
             "agent_runs",
             "automation_runs",
@@ -1232,6 +1700,12 @@ class Storage:
             "days": row["days"],
             "person_count": row["person_count"],
             "total_reimbursement_amount": row["total_reimbursement_amount"],
+            "department": row["department"] or "",
+            "cost_center": row["cost_center"] or "",
+            "project_code": row["project_code"] or "",
+            "assigned_to": row["assigned_to"] or "",
+            "review_status": row["review_status"] or "open",
+            "verification": json.loads(row["verification_json"] or "{}"),
         }
 
     def _audit_from_row(self, row: sqlite3.Row) -> dict[str, Any]:

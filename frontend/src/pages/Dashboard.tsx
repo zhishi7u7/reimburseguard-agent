@@ -1,7 +1,7 @@
 import {useMemo, useState} from "react";
 import {Link, useNavigate} from "react-router-dom";
 import {useMutation, useQuery, useQueryClient} from "@tanstack/react-query";
-import {Bot, ChevronDown, Inbox, Play, RefreshCw, Search, SlidersHorizontal, Trash2} from "lucide-react";
+import {Bot, ChevronDown, Cpu, Download, Inbox, Play, RefreshCw, Search, SlidersHorizontal, Trash2, TrendingUp} from "lucide-react";
 import {api} from "../lib/apiClient";
 import {humanizeError} from "../lib/humanizeError";
 import type {DocumentRecord, TransactionRecord} from "../types";
@@ -51,6 +51,10 @@ export function Dashboard() {
   const queryClient = useQueryClient();
   const [query, setQuery] = useState("");
   const [policy, setPolicy] = useState("all");
+  const [riskLevel, setRiskLevel] = useState("all");
+  const [reviewStatus, setReviewStatus] = useState("all");
+  const [dateFrom, setDateFrom] = useState("");
+  const [dateTo, setDateTo] = useState("");
   const [sort, setSort] = useState<SortKey>("date_desc");
   const [showDemo, setShowDemo] = useState(false);
   const [showMore, setShowMore] = useState(false);
@@ -62,6 +66,16 @@ export function Dashboard() {
   const recentAudit = useQuery({queryKey: ["recent-audit"], queryFn: api.recentAudit});
   const documents = useQuery({queryKey: ["documents"], queryFn: api.documents});
   const transactions = useQuery({queryKey: ["transactions"], queryFn: api.transactions});
+  const trends = useQuery({
+    queryKey: ["dashboard-trends", 14],
+    queryFn: () => (typeof api.dashboardTrends === "function" ? api.dashboardTrends(14) : Promise.resolve({days: 14, items: []})),
+    enabled: showMore
+  });
+  const llmUsage = useQuery({
+    queryKey: ["llm-usage"],
+    queryFn: () => (typeof api.llmUsage === "function" ? api.llmUsage() : Promise.resolve(null)),
+    enabled: showMore
+  });
 
   const invalidate = () => {
     queryClient.invalidateQueries({queryKey: ["dashboard"]});
@@ -143,14 +157,33 @@ export function Dashboard() {
     const base = documents.data || [];
     return sortDocuments(
       base.filter((doc) => {
-        const text = `${doc.fields.seller_name} ${doc.filename}`.toLowerCase();
+        const text = `${doc.fields.seller_name} ${doc.filename} ${doc.fields.invoice_number || ""} ${doc.employee_id || ""}`.toLowerCase();
         const matchText = !lower || text.includes(lower);
         const matchPolicy = policy === "all" || doc.policy_status === policy;
-        return matchText && matchPolicy;
+        const risk = doc.risk_result || doc.policy_result?.risk_result;
+        const level = risk?.risk_level || "";
+        const matchRisk = riskLevel === "all" || level === riskLevel || (riskLevel === "none" && !level);
+        const matchReview = reviewStatus === "all" || (doc.review_status || "open") === reviewStatus;
+        const created = (doc.created_at || "").slice(0, 10);
+        const matchFrom = !dateFrom || !created || created >= dateFrom;
+        const matchTo = !dateTo || !created || created <= dateTo;
+        return matchText && matchPolicy && matchRisk && matchReview && matchFrom && matchTo;
       }),
       sort
     );
-  }, [documents.data, policy, query, sort]);
+  }, [documents.data, dateFrom, dateTo, policy, query, reviewStatus, riskLevel, sort]);
+  const exportParams = useMemo(() => ({
+    q: query.trim(),
+    policy_status: policy === "all" ? "" : policy,
+    risk_level: riskLevel === "all" ? "" : riskLevel,
+    review_status: reviewStatus === "all" ? "" : reviewStatus,
+    date_from: dateFrom,
+    date_to: dateTo
+  }), [dateFrom, dateTo, policy, query, reviewStatus, riskLevel]);
+  const exportDocumentsUrl = (format: "csv" | "xlsx") =>
+    typeof api.exportDocumentsUrl === "function"
+      ? api.exportDocumentsUrl(exportParams, format)
+      : `/api/exports/documents?format=${format}`;
   const riskDistribution = dashboard.data?.risk_distribution || {low: 0, medium: 0, high: 0};
   const riskTotal = Math.max(1, riskDistribution.low + riskDistribution.medium + riskDistribution.high);
 
@@ -234,7 +267,15 @@ export function Dashboard() {
       <section className="panel queue-panel">
         <div className="section-head">
           <h2>票据队列</h2>
-          <span className="status">{filteredDocuments.length}</span>
+          <div className="actions">
+            <span className="status">{filteredDocuments.length}</span>
+            <a className="btn btn-ghost btn-inline" href={exportDocumentsUrl("csv")} download>
+              <Download size={14} /> 导出 CSV
+            </a>
+            <a className="btn btn-ghost btn-inline" href={exportDocumentsUrl("xlsx")} download>
+              <Download size={14} /> 导出 Excel
+            </a>
+          </div>
         </div>
         <div className="filters">
           <label>
@@ -259,6 +300,37 @@ export function Dashboard() {
               <option value="amount_desc">金额从高到低</option>
               <option value="amount_asc">金额从低到高</option>
             </select>
+          </label>
+          <label>
+            <span className="muted">风险等级</span>
+            <select value={riskLevel} onChange={(event) => setRiskLevel(event.target.value)}>
+              <option value="all">全部</option>
+              <option value="high">高风险</option>
+              <option value="medium">中风险</option>
+              <option value="low">低风险</option>
+              <option value="none">未评估</option>
+            </select>
+          </label>
+          <label>
+            <span className="muted">复核状态</span>
+            <select value={reviewStatus} onChange={(event) => setReviewStatus(event.target.value)}>
+              <option value="all">全部</option>
+              <option value="open">待处理</option>
+              <option value="claimed">已认领</option>
+              <option value="assigned">已指派</option>
+              <option value="waiting_employee">待员工补充</option>
+              <option value="appealing">申诉中</option>
+              <option value="resolved">已处理</option>
+              <option value="rejected">已退回</option>
+            </select>
+          </label>
+          <label>
+            <span className="muted">开始日期</span>
+            <input type="date" value={dateFrom} onChange={(event) => setDateFrom(event.target.value)} />
+          </label>
+          <label>
+            <span className="muted">结束日期</span>
+            <input type="date" value={dateTo} onChange={(event) => setDateTo(event.target.value)} />
           </label>
         </div>
         <div className="list">
@@ -367,6 +439,56 @@ export function Dashboard() {
                 ))}
                 {!(dashboard.data?.risk_triggered_checks || []).length && <EmptyState title="暂无风险命中记录" />}
               </div>
+            </section>
+          </div>
+
+          <div className="grid-two">
+            <section className="panel trend-panel">
+              <div className="section-head">
+                <div>
+                  <h2><TrendingUp size={18} /> 近 14 天运营趋势</h2>
+                  <p className="muted">每日上传、拦截、转复核、提交与人工介入次数。</p>
+                </div>
+              </div>
+              <div className="trend-bars" aria-label="近 14 天运营趋势图">
+                {(trends.data?.items || []).map((point) => {
+                  const maxUploads = Math.max(1, ...((trends.data?.items || []).map((item) => Number(item.uploads || 0))));
+                  const height = Math.max(4, Math.round((Number(point.uploads || 0) / maxUploads) * 90));
+                  return (
+                    <div className="trend-col" key={String(point.date)} title={`${point.date}：上传 ${point.uploads}，拦截 ${point.blocked}，复核 ${point.review}，提交 ${point.submitted}`}>
+                      <span className="trend-upload" style={{height}} />
+                      <span className="trend-blocked" style={{height: Math.max(2, Math.round((Number(point.blocked || 0) / maxUploads) * 90))}} />
+                      <small>{String(point.date).slice(5)}</small>
+                    </div>
+                  );
+                })}
+              </div>
+              <p className="muted">柱高：上传量；深色叠层：拦截量。共 {trends.data?.items?.length || 0} 天。</p>
+            </section>
+            <section className="panel llm-usage-panel">
+              <div className="section-head">
+                <div>
+                  <h2><Cpu size={18} /> 模型调用观测</h2>
+                  <p className="muted">{llmUsage.data?.scope || "当前进程启动以来累计"}</p>
+                </div>
+              </div>
+              {llmUsage.data ? (
+                <>
+                  <div className="metric-grid compact-metrics">
+                    <div className="metric"><small>模型调用</small><strong>{llmUsage.data.usage.calls}</strong></div>
+                    <div className="metric"><small>总 Token</small><strong>{llmUsage.data.usage.total_tokens}</strong></div>
+                    <div className="metric"><small>平均 Token/次</small><strong>{llmUsage.data.avg_tokens_per_call}</strong></div>
+                  </div>
+                  <div className="list">
+                    <div className="spend-row"><span>模型</span><b>{llmUsage.data.config.model}</b></div>
+                    <div className="spend-row"><span>模式</span><b>thinking {llmUsage.data.config.thinking}</b></div>
+                    <div className="spend-row"><span>最大输出</span><b>{llmUsage.data.config.max_tokens} tokens</b></div>
+                    <div className="spend-row"><span>Prompt 版本</span><b>{llmUsage.data.prompt_version}</b></div>
+                  </div>
+                </>
+              ) : (
+                <p className="muted">暂无模型调用数据。</p>
+              )}
             </section>
           </div>
 

@@ -6,6 +6,8 @@ import {humanizeError} from "../lib/humanizeError";
 import type {DocumentRecord, PolicyRecord, PolicyResult, PolicyRule} from "../types";
 import {Button} from "../components/Button";
 import {EmptyState} from "../components/EmptyState";
+import {PolicyDraftPanel} from "../components/PolicyDraftPanel";
+import {PolicyReplayPanel} from "../components/PolicyReplayPanel";
 import {Skeleton} from "../components/Skeleton";
 import {StatusBadge} from "../components/StatusBadge";
 import {useToast} from "../components/ToastProvider";
@@ -546,6 +548,9 @@ export function PolicyCenter() {
           </div>
         </div>
       )}
+
+      <PolicyDraftPanel />
+      <PolicyReplayPanel policies={policies} />
 
       {ruleEditor && (
         <div className="dialog-backdrop" role="presentation">

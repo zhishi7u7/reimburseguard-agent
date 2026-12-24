@@ -128,7 +128,14 @@ export function RiskPanel({document}: {document: DocumentRecord}) {
                     <div className="risk-evidence-list">
                       {check.evidence.map((item, index) => (
                         <div className="risk-evidence" key={`${check.key}-${item.field}-${index}`}>
-                          <span className="risk-evidence-field">{item.field}</span>
+                          <button
+                            className="risk-evidence-field trace-link"
+                            type="button"
+                            title="点击在 OCR 原文中定位该字段"
+                            onClick={() => window.dispatchEvent(new CustomEvent("rg-trace-field", {detail: item.field}))}
+                          >
+                            {item.field}
+                          </button>
                           <span className="risk-evidence-value">当前 {displayValue(item.value)}</span>
                           <span className="risk-evidence-compare">对比 {displayValue(item.compared_to)}</span>
                           {item.expected !== undefined && item.expected !== null && (

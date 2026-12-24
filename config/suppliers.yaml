@@ -1,0 +1,10 @@
+# 供应商/商户风险名单：名称或税号命中即可触发风控。
+blacklist:
+  - name: 异常商户示例有限公司
+    tax_id: "91110000TESTBLACK"
+    reason: 涉嫌虚开发票
+watchlist:
+  - name: 城南咖啡（重点关注）
+    tax_id: "92310000TESTWATCH"
+    reason: 历史退单率偏高
+whitelist: []

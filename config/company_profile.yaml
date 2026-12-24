@@ -9,7 +9,7 @@ company:
     - name: 智票科技工作室
       tax_id: "91310000MA1TEST88X"
   buyer_mismatch_effect: block
-  allowed_currencies: [CNY, RMB, 人民币, ¥, ￥]
+  allowed_currencies: [CNY, RMB, 人民币, ¥, ￥, USD, EUR, HKD, JPY]
   split_window_days: 3
   fingerprint_date_tolerance_days: 1
   duplicate_scan_scope: all_employees

@@ -3,6 +3,7 @@ from __future__ import annotations
 from typing import Any
 
 from .clock import business_today
+from .finance import convert_fields_for_policy
 from .intelligence import requires_line_item_review
 from .policy_engine import evaluate_policy_rules, load_default_policy
 from .risk import evaluate_risk, load_company_profile
@@ -182,6 +183,12 @@ def evaluate_document_policy(
     ]
     evaluation_date = document.get("evaluation_date") or business_today().isoformat()
     ignored = bool(document.get("duplicate_waived"))
+    risk_context = {
+        "employee_id": document.get("employee_id") or "",
+        "department": document.get("department") or "",
+        "cost_center": document.get("cost_center") or "",
+        "project_code": document.get("project_code") or "",
+    }
     risk_result = evaluate_risk(
         fields,
         existing_documents,
@@ -195,6 +202,8 @@ def evaluate_document_policy(
         company_profile=load_company_profile(),
         ignore_duplicates=ignored,
         employee_id=document.get("employee_id") or None,
+        context=risk_context,
+        invoice_verification=document.get("verification") or None,
     )
     duplicate_of = None if ignored else (risk_result.get("duplicate_of") or document.get("duplicate_of"))
     risk_result["duplicate_of"] = duplicate_of
@@ -211,7 +220,8 @@ def evaluate_document_policy(
         "person_count": document.get("person_count"),
         "total_reimbursement_amount": document.get("total_reimbursement_amount"),
     }
-    engine_result = evaluate_policy_rules(policy, fields, context)
+    policy_fields, fx_conversion = convert_fields_for_policy(fields)
+    engine_result = evaluate_policy_rules(policy, policy_fields, context)
     result = combine_compatibility_checks(
         engine_result,
         fields,
@@ -231,6 +241,7 @@ def evaluate_document_policy(
     result["risk_score"] = risk_result["risk_score"]
     result["risk_level"] = risk_result["risk_level"]
     result["duplicate_of"] = duplicate_of
+    result["fx_conversion"] = fx_conversion
     result["target_employee_id"] = document.get("employee_id") or ""
     result["document_id"] = document.get("id")
     return _compose_status(result)

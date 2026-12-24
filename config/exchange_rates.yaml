@@ -1,0 +1,10 @@
+# 报销金额折算到公司本位币的汇率快照；生产建议接财务汇率表或每日定时更新。
+base_currency: CNY
+as_of: "2026-12-20"
+source: "manual-config"
+rates:
+  CNY: 1.0
+  USD: 7.10
+  EUR: 7.75
+  HKD: 0.91
+  JPY: 0.047

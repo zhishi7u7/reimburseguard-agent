@@ -10,6 +10,13 @@ from typing import Any
 import yaml
 
 from .clock import business_today
+from .finance import (
+    convert_amount,
+    determine_budget_scope,
+    load_budgets,
+    load_exchange_rates,
+    load_suppliers,
+)
 from .schemas import normalize_fields, parse_number
 
 
@@ -270,6 +277,11 @@ def evaluate_risk(
     company_profile: dict[str, Any] | None = None,
     ignore_duplicates: bool = False,
     employee_id: str | None = None,
+    context: dict[str, Any] | None = None,
+    invoice_verification: dict[str, Any] | None = None,
+    exchange_rates: dict[str, Any] | None = None,
+    suppliers: dict[str, Any] | None = None,
+    budgets: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     data = normalize_fields(fields)
     profile = company_profile or load_company_profile()
@@ -284,6 +296,12 @@ def evaluate_risk(
         "future_issue_date": False,
         "non_positive_amount": False,
         "unsupported_currency": False,
+        "supplier_blacklisted": False,
+        "supplier_watched": False,
+        "budget_exceeded": False,
+        "team_anomaly": False,
+        "invoice_verification_failed": False,
+        "fx_rate_missing": False,
     }
     duplicate_of: str | None = None
     amount = parse_number(data.get("total_amount"))
@@ -620,6 +638,214 @@ def evaluate_risk(
                 blocking=False,
                 message=f"人工已修改 {len(current_edits)} 个字段，diff 已记录",
                 evidence=[_evidence(str(edit.get("field")), edit.get("after"), edit.get("before"), "human_edit_modified") for edit in current_edits],
+            )
+        )
+
+    # 5.5 Supplier watchlist, FX conversion, budgets and team-level anomalies.
+    seller_profile = suppliers if suppliers is not None else load_suppliers()
+    seller_key = normalize_seller_name(data.get("seller_name"))
+    seller_tax = normalize_tax_id(data.get("seller_tax_id") or "")
+    supplier_hit_kind = ""
+    supplier_hit_reason = ""
+    supplier_evidence: list[dict[str, Any]] = []
+    for kind, blocking_flag in (("blacklist", "supplier_blacklisted"), ("watchlist", "supplier_watched")):
+        for entry in seller_profile.get(kind) or []:
+            if not isinstance(entry, dict):
+                continue
+            entry_name = normalize_seller_name(entry.get("name"))
+            entry_tax = normalize_tax_id(entry.get("tax_id"))
+            if (seller_key and entry_name and seller_key == entry_name) or (seller_tax and entry_tax and seller_tax == entry_tax):
+                supplier_hit_kind = kind
+                supplier_hit_reason = str(entry.get("reason") or ("黑名单商户" if kind == "blacklist" else "关注名单商户"))
+                flags[blocking_flag] = True
+                supplier_evidence.append(
+                    _evidence(
+                        "seller_name",
+                        data.get("seller_name"),
+                        entry.get("name") or entry.get("tax_id"),
+                        f"supplier_{kind}",
+                        expected="非风险商户",
+                    )
+                )
+        if supplier_hit_kind:
+            break
+    checks.append(
+        _check(
+            "supplier_risk",
+            "供应商/商户名单校验",
+            triggered=bool(supplier_hit_kind),
+            severity="high" if supplier_hit_kind == "blacklist" else "medium",
+            weight=55 if supplier_hit_kind == "blacklist" else 20,
+            blocking=supplier_hit_kind == "blacklist",
+            message=f"商户命中{'黑名单' if supplier_hit_kind == 'blacklist' else '关注名单'}：{supplier_hit_reason}" if supplier_hit_kind else "商户未命中风险名单",
+            evidence=supplier_evidence,
+        )
+    )
+
+    rate_config = exchange_rates if exchange_rates is not None else load_exchange_rates()
+    conversion = convert_amount(data.get("total_amount"), data.get("currency"), exchange_rates=rate_config)
+    flags["base_currency"] = conversion["base_currency"]
+    flags["base_amount"] = conversion["base_amount"]
+    flags["exchange_rate"] = conversion["exchange_rate"]
+    flags["rate_date"] = conversion["rate_date"]
+    non_base_currency = conversion["original_currency"] != conversion["base_currency"]
+    fx_missing = bool(non_base_currency and not conversion["available"])
+    flags["fx_rate_missing"] = fx_missing
+    if non_base_currency:
+        checks.append(
+            _check(
+                "fx_conversion",
+                "外币折算",
+                triggered=fx_missing,
+                severity="high",
+                weight=50,
+                blocking=True,
+                message=f"缺少 {conversion['original_currency']} 汇率，无法折算为 {conversion['base_currency']}" if fx_missing else f"{conversion['original_currency']} 按 {conversion['exchange_rate']} 折算为 {conversion['base_amount']:.2f} {conversion['base_currency']}",
+                evidence=[_evidence("currency", conversion["original_currency"], f"rate={conversion['exchange_rate']}", "fx_conversion", expected=f"折算为 {conversion['base_currency']}")],
+            )
+        )
+
+    ctx = dict(context or {})
+    scoped_context = {
+        "employee_id": str(ctx.get("employee_id") or employee_id or ""),
+        "department": str(ctx.get("department") or ""),
+        "cost_center": str(ctx.get("cost_center") or ""),
+        "project_code": str(ctx.get("project_code") or ""),
+    }
+    budget_config = budgets if budgets is not None else load_budgets()
+    budget_scope = determine_budget_scope(scoped_context, budget_config)
+    if budget_scope:
+        month = today.isoformat()[:7]
+        spent = 0.0
+        used_docs: list[dict[str, Any]] = []
+        for doc in docs:
+            doc_month = str(doc.get("created_at") or "")[:7]
+            doc_fields = _document_fields(doc)
+            if doc_month and doc_month != month:
+                continue
+            status = str(doc.get("status") or "")
+            if status not in {"submitted", "completed", "confirmed_test_mode", "approved"}:
+                continue
+            if budget_scope["scope"] == "project" and str(doc.get("project_code") or "") != budget_scope["key"]:
+                continue
+            if budget_scope["scope"] == "cost_center" and str(doc.get("cost_center") or "") != budget_scope["key"]:
+                continue
+            if budget_scope["scope"] == "department" and str(doc.get("department") or "") != budget_scope["key"]:
+                continue
+            if budget_scope["scope"] in {"employee", "employee_default"} and str(doc.get("employee_id") or "") != budget_scope["key"]:
+                continue
+            doc_conv = convert_amount(doc_fields.get("total_amount"), doc_fields.get("currency"), exchange_rates=rate_config)
+            doc_amount = float(doc_conv.get("base_amount") or doc_conv.get("original_amount") or 0.0)
+            spent += doc_amount
+            used_docs.append({"id": doc.get("id"), "amount": doc_amount})
+        current_base = float(conversion.get("base_amount") or conversion.get("original_amount") or amount or 0.0)
+        projected = round(spent + current_base, 2)
+        exceeded = projected > budget_scope["monthly_limit"] + 1e-9
+        flags["budget_exceeded"] = exceeded
+        budget_label = {
+            "project": "项目预算",
+            "cost_center": "成本中心预算",
+            "department": "部门预算",
+            "employee": "员工月度预算",
+            "employee_default": "员工默认月度预算",
+        }.get(budget_scope["scope"], "预算")
+        checks.append(
+            _check(
+                "budget_exceeded",
+                "预算余额校验",
+                triggered=exceeded,
+                severity="medium",
+                weight=40,
+                blocking=False,
+                message=(
+                    f"{budget_label}超支：本月已用 {spent:.2f} + 本单 {current_base:.2f} = {projected:.2f}，超过上限 {budget_scope['monthly_limit']:.2f}"
+                    if exceeded
+                    else f"{budget_label}充足：预计累计 {projected:.2f} / {budget_scope['monthly_limit']:.2f}"
+                ),
+                evidence=[
+                    _evidence(
+                        f"{budget_scope['scope']}:{budget_scope['key']}",
+                        projected,
+                        budget_scope["monthly_limit"],
+                        "budget_exceeded",
+                        expected=f"≤ {budget_scope['monthly_limit']:.2f}",
+                    )
+                ],
+            )
+        )
+
+    # Team-level concentration: multiple employees claiming at the same merchant within a short window.
+    if issue_date and amount is not None:
+        related = []
+        for doc in docs:
+            doc_fields = _document_fields(doc)
+            other_seller = normalize_seller_name(doc_fields.get("seller_name"))
+            other_date = _parse_date(doc_fields.get("issue_date"))
+            if not other_seller or other_seller != seller_key or other_date is None:
+                continue
+            if abs((other_date - issue_date).days) > 2:
+                continue
+            related.append(doc)
+        employees = {str(doc.get("employee_id") or "") for doc in related}
+        if scoped_context["employee_id"]:
+            employees.add(scoped_context["employee_id"])
+        employees.discard("")
+        same_employee_same_day = [
+            doc
+            for doc in related
+            if scoped_context["employee_id"]
+            and str(doc.get("employee_id") or "") == scoped_context["employee_id"]
+            and _parse_date(_document_fields(doc).get("issue_date")) == issue_date
+        ]
+        team_triggered = len(employees) >= 3 or len(same_employee_same_day) >= 2
+        flags["team_anomaly"] = team_triggered
+        if related or team_triggered:
+            checks.append(
+                _check(
+                    "team_anomaly",
+                    "团队集中报销异常",
+                    triggered=team_triggered,
+                    severity="medium",
+                    weight=25,
+                    blocking=False,
+                    message=(
+                        f"同一商户 {issue_date.isoformat()} 前后 2 天内出现 {len(employees)} 名员工或同一员工多笔报销，建议复核"
+                        if team_triggered
+                        else "未发现同商户集中报销异常"
+                    ),
+                    evidence=[
+                        _evidence(
+                            "seller_name+employee_id",
+                            f"{data.get('seller_name')} | {len(employees)} 人 / 同日 {len(same_employee_same_day) + 1} 笔",
+                            [str(doc.get("id") or "") for doc in related[:5]],
+                            "team_anomaly",
+                        )
+                    ] if team_triggered else [],
+                )
+            )
+
+    # Optional external/mock invoice verification state.
+    if invoice_verification:
+        verification_valid = bool(invoice_verification.get("valid", True)) and str(invoice_verification.get("status") or "") in {"verified", "valid", "passed"}
+        flags["invoice_verification_failed"] = not verification_valid
+        checks.append(
+            _check(
+                "invoice_verification",
+                "发票查验",
+                triggered=not verification_valid,
+                severity="high",
+                weight=60,
+                blocking=not verification_valid,
+                message=str(invoice_verification.get("message") or ("发票查验通过" if verification_valid else "发票查验未通过")),
+                evidence=[
+                    _evidence(
+                        "invoice_number",
+                        invoice_verification.get("invoice_number") or data.get("invoice_number"),
+                        invoice_verification.get("status"),
+                        "invoice_verification",
+                        expected="verified",
+                    )
+                ] if not verification_valid else [],
             )
         )
 

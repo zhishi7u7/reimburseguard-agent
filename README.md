@@ -13,6 +13,10 @@ ReimburseGuard 是面向中小企业财务与员工的报销风控工作台。�
 | ![政策试算](docs/assets/screenshots/02b_policy_simulator.png) | ![风控面板](docs/assets/screenshots/03_risk_panel.png) |
 | **看板：风险分布与拦截统计** | **离线评测报告：基线 vs 改进后** |
 | ![看板风险统计](docs/assets/screenshots/05_dashboard_risk.png) | ![评测报告](docs/assets/screenshots/04_eval_report.png) |
+| **政策文档草稿 + 版本对比批量重放** | **异步任务中心：批量上传与批量 Agent** |
+| ![政策增强](docs/assets/screenshots/07_policy_replay.png) | ![任务中心](docs/assets/screenshots/08_task_center.png) |
+| **报销前预检：员工自助检查** | **复核协同、申诉、原件溯源与发票查验** |
+| ![报销预检](docs/assets/screenshots/09_precheck.png) | ![复核协同](docs/assets/screenshots/12_review_workflow.png) |
 
 更多截图见 [docs/assets/screenshots](docs/assets/screenshots/)，可视化评测报告见 [docs/eval_report.html](docs/eval_report.html)。
 
@@ -24,6 +28,10 @@ ReimburseGuard 是面向中小企业财务与员工的报销风控工作台。�
 - **人工复核与可控自动化**：风险命中、低置信度或政策拦截会阻止自动提交；复核页展示风险分环、命中检查项、当前值/对比值/期望值/原件 id、人工改值前后 diff。合规票据仍需人工确认后才由 Playwright 填写并提交报销表单；`RUN_AUTOMATION=0` 时记录模拟提交留痕。
 - **评测台（Eval Harness）**：`eval/cases/` 含 30 条程序生成的合成用例（正常 8、超限 5、重复 5、拆票 3、低置信度/缺件 4、人工改值/篡改 3、政策例外 2），图片均由 `eval/generate_cases.py` 生成，无任何真实票据。`rule` 模式完全离线，输出 JSON 与 Markdown 报告；`llm` 模式调用 DeepSeek 并已完成真实 API 实测（30/30，见下文）。
 - **安全与合规基线**：密钥只来自环境变量或本机 `.env.local`（已 gitignore），不写入仓库、日志或截图；不落库原始 reasoning；保留根目录 `LICENSE` 与原版权声明。
+- **政策文档与版本治理（v2）**：上传 md / txt / pdf / yaml 政策文档，LLM 或规则解析生成可执行政策草稿（不自动激活）；支持两个政策版本的规则 diff，并在 30 条合成用例或当前票据库上批量重放，展示决策迁移和受影响样本。
+- **异步任务与复核协同（v2）**：批量上传进入后台任务队列（进度、失败项、取消、重试），支持批量 Agent 处理；通知中心统一提醒风险/复核/任务/申诉；角色切换（员工 / 财务复核 / 财务管理员）+ 认领、指派、补件、复核通过、例外通过、退回与员工申诉闭环。
+- **易用性与溯源（v2）**：复核页支持 OCR 原文片段高亮定位字段；发票查验（默认 mock，可接外部 HTTP）；看板支持风险/复核/日期筛选及 CSV/Excel、审计 CSV 导出；独立审计日志检索页与员工报销前预检页。
+- **财务与风控增强（v2）**：外币按配置汇率快照折算为本位币参与政策/预算判断；项目、成本中心、部门、员工四级月度预算；供应商黑/关注名单；同商户跨员工团队集中报销异常；发票查验失败阻断提交。
 
 ## 架构
 
@@ -96,7 +104,14 @@ cp .env.example .env.local   # 可选：填入 LLM_API_KEY 等，禁止提交 .e
 python -m uvicorn app.main:app --host 127.0.0.1 --port 8000
 ```
 
-打开 `http://127.0.0.1:8000`。FastAPI 直接服务 `app/static/spa` 中已构建的 React SPA：`/` 处理台、`/policies` 政策中心、`/documents/{id}` 复核/工作台，`/expense/new` 仍是 Playwright 填写并提交的报销表单。
+打开 `http://127.0.0.1:8000`。FastAPI 直接服务 `app/static/spa` 中已构建的 React SPA：`/` 处理台、`/policies` 政策中心、`/tasks` 异步任务中心、`/precheck` 报销预检、`/audit` 审计日志、`/documents/{id}` 复核/工作台，`/expense/new` 仍是 Playwright 填写并提交的报销表单。
+
+容器化启动（可选）：
+
+```bash
+docker compose up --build
+python scripts/backup_db.py --db data/app.db
+```
 
 Windows PowerShell 设置环境变量示例：
 
@@ -127,6 +142,10 @@ python -m uvicorn app.main:app --host 127.0.0.1 --port 8000
 
 - 默认政策：[policies/default_policy.yaml](policies/default_policy.yaml)
 - 公司抬头与查重配置：[config/company_profile.yaml](config/company_profile.yaml)，也可用 `COMPANY_PROFILE_PATH` 指向自定义 YAML。默认档案含两个演示主体（当前公司与历史演示抬头），生产部署请只保留真实主体。
+- 汇率快照：[config/exchange_rates.yaml](config/exchange_rates.yaml)（`EXCHANGE_RATES_PATH` 可覆盖），默认支持 CNY/RMB/USD/EUR/HKD/JPY 折算。
+- 预算：[config/budgets.yaml](config/budgets.yaml)（`BUDGETS_PATH` 可覆盖），按 project > cost_center > department > employee > 员工默认上限匹配。
+- 供应商名单：[config/suppliers.yaml](config/suppliers.yaml)（`SUPPLIERS_PATH` 可覆盖），支持黑名单/关注名单/白名单。
+- 可选环境变量：`NOTIFY_WEBHOOK_URL`（风险/任务/申诉 Webhook 通知）、`INVOICE_VERIFY_PROVIDER=mock|http`、`INVOICE_VERIFY_ENDPOINT`、`INVOICE_VERIFY_TOKEN`。
 - `app/policy.py` 的 `evaluate_policy(...)` 保留原函数签名作为兼容适配层，内部已委托到规则引擎与 YAML 默认政策；旧调用方和原有测试无需修改。
 
 默认规则示例：
@@ -257,10 +276,11 @@ cd frontend && npm install && npm test -- --run && npm run build
 
 本次修复后实测：
 
-- 后端：**117 passed**（包含原有 84 项与新增政策引擎、风控、评测台、看板统计及 4 项 LLM 抽取/校验回归测试；`tests/conftest.py` 为旧版 2026-07 固定样例冻结 `APP_TODAY=2026-07-10`，新测试使用显式 `evaluation_date`）
-- 前端：**68 passed**（21 个测试文件，含政策中心、风控面板、原有工作台与看板测试）
+- 后端：**123 passed**（包含原有测试、4 项 LLM 抽取/校验回归测试，以及 6 项 v2 功能测试：政策草稿与重放、任务中心、复核角色/申诉、溯源/预检/导出、多币种/预算/供应商/团队异常/发票查验；`tests/conftest.py` 为旧版 2026-07 固定样例冻结 `APP_TODAY=2026-07-10`，新测试使用显式 `evaluation_date`）
+- 前端：**70 passed**（23 个测试文件，含政策中心、风控面板、任务中心、报销预检、原有工作台与看板测试）
 - 前端生产构建：`tsc -b && vite build` 成功，产物已更新至 `app/static/spa`
 - 评测：`rule`、`baseline` 离线跑完 30 条；真实 `llm` 模式跑完 30 条并生成 [eval/llm_report](eval/llm_report) 报告
+- 增强功能：后端新增 6 组接口/逻辑测试，前端新增任务中心与报销预检页面测试；Docker Compose 与 SQLite 在线备份脚本已提供
 
 ## 目录结构
 
@@ -272,15 +292,24 @@ app/
   policy.py             # evaluate_policy 兼容适配层与例外处理
   llm.py                # DeepSeek 字段抽取、票据类型/发票代码清理与用量统计
   agent.py              # ReAct 循环、工具白名单、提交前人工确认
+  policy_draft.py       # 政策文档解析草稿、版本 diff、批量重放
+  finance.py            # 汇率折算、预算、供应商名单、发票查验
+  operations.py         # 筛选导出、OCR 片段溯源、预检、趋势统计
+  task_center.py        # 后台任务队列执行器与通知/Webhook
   main.py               # FastAPI 路由、上传/审核/政策/评测用上下文 API
   storage.py            # SQLite 幂等迁移与文档/交易/审计存储
   dashboard.py          # 看板统计（含风险分布与拦截统计）
   static/spa/           # 预构建 React SPA
 config/company_profile.yaml
+config/exchange_rates.yaml
+config/budgets.yaml
+config/suppliers.yaml
 policies/default_policy.yaml
+docs/sample_policy.md  # 政策文档转草稿演示文件
 frontend/src/
-  pages/PolicyCenter.tsx
+  pages/PolicyCenter.tsx, TaskCenter.tsx, Precheck.tsx, AuditCenter.tsx
   components/RiskPanel.tsx
+  components/PolicyDraftPanel.tsx, PolicyReplayPanel.tsx, ReviewTools.tsx, TopbarTools.tsx
   pages/Dashboard.tsx, Review.tsx
 eval/
   cases/                # 30 条合成用例 + receipts/*.png
@@ -295,17 +324,19 @@ docs/
   phase0-baseline.md    # 基线环境与指标记录
   assets/screenshots/   # README 使用的真实运行截图
 scripts/
-  prepare_showcase.py, capture_screenshots.py, render_eval_report.py
+  prepare_showcase.py, capture_screenshots.py, render_eval_report.py, backup_db.py
 tests/
 ```
 
 ## 已知限制与后续扩展
 
-- 单用户工作台，不含登录、RBAC、多租户、真实 ERP/财务系统对接、多币种换算和真实支付；当前仅接受公司档案配置的币种（默认 CNY）。
+- 角色切换通过请求头 `X-Actor-Role` / `X-Actor-Name` 模拟员工、财务复核与管理员，用于本地演示权限边界；不含真实登录/SSO、生产级 RBAC、多租户隔离、真实 ERP/财务系统对接和真实支付。
+- 外币折算使用本地配置的汇率快照；生产应接财务汇率表或每日定时更新。默认预算/供应商名单是演示配置，可在 `config/` 中替换。
+- 发票查验默认使用本地 mock 查验器（按票号规则返回 verified/void/red_flush/invalid）；外部查验需实现 `INVOICE_VERIFY_PROVIDER=http` 对应 HTTP 接口。Webhook 通知仅做尽力投递，未做重试队列。
 - 评测集是 30 条合成用例，覆盖必做场景但规模有限；后续可扩展到数千条真实脱敏样本、对抗样本与跨制度回归集。
 - `llm` 模式已接通字段抽取与 Agent 用量统计并完成真实实测（`thinking=disabled`，30/30）；`thinking=enabled + reasoning_effort=max` 的全量评测未跑。LLM 调用有网络延迟与随机性（本次约 28 秒/用例），生产应保留规则兜底、人工确认，并可在 CI 之外定时做 LLM 对照回归。
 - 拆票识别是确定性的 3 天窗口 + 同销售方/同购买方 + 类别上限启发式；生产可按商户/员工/项目维度配置窗口与上限。
-- 政策文档（md/pdf）→ LLM 生成 YAML 草稿的加分项尚未实现；当前通过政策中心表单与 `POST /api/policies` 配置规则，新建始终为草稿，需人工激活。
+- 政策文档转草稿已完成：md/txt/pdf/yaml 均可解析为草稿，LLM 不可用时自动退化到规则解析；草稿始终需人工确认后保存和激活。复杂排版文档的条款切分仍建议人工校对。
 - PDF 表格明细抽取基于文本行启发式；复杂排版/扫描 PDF 建议配合 OCR 或人工复核。
 
 ## 许可

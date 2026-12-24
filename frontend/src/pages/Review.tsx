@@ -14,6 +14,7 @@ import {EmptyState} from "../components/EmptyState";
 import {HumanReviewCard} from "../components/HumanReviewCard";
 import {Lightbox} from "../components/Lightbox";
 import {RunTranscript} from "../components/RunTranscript";
+import {FieldTracePanel, InvoiceVerifyPanel, ReviewWorkflowCard} from "../components/ReviewTools";
 import {Skeleton} from "../components/Skeleton";
 import {StatusBadge} from "../components/StatusBadge";
 import {DetailDisclosure} from "../components/DetailDisclosure";
@@ -394,6 +395,12 @@ export function Review() {
           onAbandon={() => abandonReviewMutation.mutate()}
         />
       </div>
+
+      <div className="review-tools-grid">
+        <FieldTracePanel document={document} />
+        <InvoiceVerifyPanel document={document} />
+      </div>
+      <ReviewWorkflowCard document={document} onChanged={invalidate} />
 
       <section className="panel" ref={evidenceRef}>
         <div className="section-head">

@@ -1,0 +1,22 @@
+services:
+  reimburseguard:
+    build: .
+    ports:
+      - "8000:8000"
+    environment:
+      APP_DATABASE_PATH: /app/data/app.db
+      APP_UPLOAD_DIR: /app/data/uploads
+      APP_SCREENSHOT_DIR: /app/data/screenshots
+      RUN_AUTOMATION: "0"
+      LLM_MODEL: ${LLM_MODEL:-deepseek-v4-pro}
+      LLM_THINKING: ${LLM_THINKING:-disabled}
+      LLM_MAX_TOKENS: ${LLM_MAX_TOKENS:-2000}
+      LLM_BASE_URL: ${LLM_BASE_URL:-}
+      LLM_API_KEY: ${LLM_API_KEY:-}
+      NOTIFY_WEBHOOK_URL: ${NOTIFY_WEBHOOK_URL:-}
+      INVOICE_VERIFY_PROVIDER: ${INVOICE_VERIFY_PROVIDER:-mock}
+    volumes:
+      - ./data:/app/data
+      - ./config:/app/config:ro
+      - ./policies:/app/policies:ro
+    restart: unless-stopped

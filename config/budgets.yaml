@@ -1,0 +1,12 @@
+# 月度预算配置：按 project > cost_center > department > employee > employee_default 优先级匹配。
+default_employee_limit: 0
+employees:
+  E101: 8000
+  E106: 3000
+departments:
+  研发部: 50000
+  市场部: 30000
+cost_centers:
+  CC-RD: 60000
+projects:
+  PRJ-AI: 20000

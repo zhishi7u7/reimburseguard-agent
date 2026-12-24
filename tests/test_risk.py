@@ -190,10 +190,10 @@ def test_basic_legality_checks_future_date_nonpositive_amount_and_currency():
     assert _check(zero, "legal_amount")["status"] == "triggered"
     assert _check(zero, "legal_amount")["blocking"] is True
 
-    usd = evaluate_risk(_fields(currency="USD"), [], evaluation_date="2026-07-10")
-    assert _check(usd, "legal_currency")["status"] == "triggered"
-    assert _check(usd, "legal_currency")["blocking"] is True
-    assert usd["flags"]["unsupported_currency"] is True
+    unsupported = evaluate_risk(_fields(currency="XYZ"), [], evaluation_date="2026-07-10")
+    assert _check(unsupported, "legal_currency")["status"] == "triggered"
+    assert _check(unsupported, "legal_currency")["blocking"] is True
+    assert unsupported["flags"]["unsupported_currency"] is True
 
 
 def test_human_amount_increase_is_high_risk_diff_and_triggers_risk_threshold():
