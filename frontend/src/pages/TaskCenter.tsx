@@ -121,13 +121,22 @@ export function TaskCenter() {
             </div>
           </div>
           <div className="task-upload-row">
-            <input
-              aria-label="选择多张票据"
-              multiple
-              type="file"
-              accept=".png,.jpg,.jpeg,.pdf,.txt,.md,.csv"
-              onChange={(event) => setFiles(Array.from(event.target.files || []))}
-            />
+            <label className="task-file-picker" htmlFor="task-files-input">
+              <span className="task-file-picker-icon"><FileUp size={18} aria-hidden="true" /></span>
+              <span className="task-file-picker-copy">
+                <strong>{files.length ? `已选择 ${files.length} 个文件` : "选择票据文件"}</strong>
+                <small>支持图片 / PDF / 文本小票，可一次多选</small>
+              </span>
+              <input
+                id="task-files-input"
+                aria-label="选择多张票据"
+                className="visually-hidden"
+                multiple
+                type="file"
+                accept=".png,.jpg,.jpeg,.pdf,.txt,.md,.csv"
+                onChange={(event) => setFiles(Array.from(event.target.files || []))}
+              />
+            </label>
             <Button
               variant="primary"
               icon={<FileUp size={15} />}
@@ -139,7 +148,13 @@ export function TaskCenter() {
             </Button>
           </div>
           {files.length > 0 && (
-            <p className="muted">已选择：{files.map((file) => file.name).join("、")}</p>
+            <div className="task-file-list">
+              {files.map((file) => (
+                <span className="task-file-chip" key={`${file.name}-${file.size}`}>
+                  <FileUp size={12} aria-hidden="true" /> {file.name}
+                </span>
+              ))}
+            </div>
           )}
         </section>
 

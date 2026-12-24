@@ -6,6 +6,7 @@ import {humanizeError} from "../lib/humanizeError";
 import type {DocumentRecord, PolicyRecord, PolicyResult, PolicyRule} from "../types";
 import {Button} from "../components/Button";
 import {EmptyState} from "../components/EmptyState";
+import {GlassSelect} from "../components/GlassSelect";
 import {PolicyDraftPanel} from "../components/PolicyDraftPanel";
 import {PolicyReplayPanel} from "../components/PolicyReplayPanel";
 import {Skeleton} from "../components/Skeleton";
@@ -466,12 +467,18 @@ export function PolicyCenter() {
                     <div className="sim-form">
                       <label className="field field-full">
                         <span>选择票据</span>
-                        <select value={simTicketId} onChange={(event) => chooseTicket(event.target.value)}>
-                          <option value="">不选择，手动填写字段</option>
-                          {documents.map((doc: DocumentRecord) => (
-                            <option key={doc.id} value={doc.id}>{doc.filename} · {doc.fields.seller_name || "待识别"} · {doc.fields.total_amount ?? "—"}</option>
-                          ))}
-                        </select>
+                        <GlassSelect
+                          ariaLabel="选择票据"
+                          value={simTicketId}
+                          onChange={chooseTicket}
+                          options={[
+                            {value: "", label: "不选择，手动填写字段"},
+                            ...documents.map((doc: DocumentRecord) => ({
+                              value: doc.id,
+                              label: `${doc.filename} · ${doc.fields.seller_name || "待识别"} · ${doc.fields.total_amount ?? "—"}`
+                            }))
+                          ]}
+                        />
                       </label>
                       <label className="field field-full">
                         <span>票据字段 JSON（可修改金额/日期/抬头后复算）</span>
@@ -565,14 +572,20 @@ export function PolicyCenter() {
             <div className="policy-form-grid">
               <label className="field"><span>rule_key</span><input value={ruleEditor.rule_key} onChange={(event) => setRuleEditor({...ruleEditor, rule_key: event.target.value})} placeholder="meal_threshold" /></label>
               <label className="field"><span>规则类型 type</span>
-                <select value={ruleEditor.type} onChange={(event) => setRuleEditor({...ruleEditor, type: event.target.value})}>
-                  {RULE_TYPES.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-                </select>
+                <GlassSelect
+                  ariaLabel="规则类型 type"
+                  value={ruleEditor.type}
+                  onChange={(value) => setRuleEditor({...ruleEditor, type: value})}
+                  options={RULE_TYPES.map(([value, label]) => ({value, label}))}
+                />
               </label>
               <label className="field"><span>效果 effect</span>
-                <select value={ruleEditor.effect} onChange={(event) => setRuleEditor({...ruleEditor, effect: event.target.value})}>
-                  {EFFECTS.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-                </select>
+                <GlassSelect
+                  ariaLabel="效果 effect"
+                  value={ruleEditor.effect}
+                  onChange={(value) => setRuleEditor({...ruleEditor, effect: value})}
+                  options={EFFECTS.map(([value, label]) => ({value, label}))}
+                />
               </label>
               <label className="field"><span>优先级 priority（越大越先）</span><input value={ruleEditor.priority} onChange={(event) => setRuleEditor({...ruleEditor, priority: event.target.value})} /></label>
               <label className="field field-full"><span>条款引用 clause_ref</span><input value={ruleEditor.clause_ref} onChange={(event) => setRuleEditor({...ruleEditor, clause_ref: event.target.value})} placeholder="第 5.3 条 ..." /></label>

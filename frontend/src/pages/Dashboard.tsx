@@ -8,6 +8,7 @@ import type {DocumentRecord, TransactionRecord} from "../types";
 import {Button} from "../components/Button";
 import {EmptyState} from "../components/EmptyState";
 import {FileDropzone} from "../components/FileDropzone";
+import {GlassSelect} from "../components/GlassSelect";
 import {Skeleton} from "../components/Skeleton";
 import {StatusBadge} from "../components/StatusBadge";
 import {useToast} from "../components/ToastProvider";
@@ -284,45 +285,65 @@ export function Dashboard() {
           </label>
           <label>
             <span className="muted"><SlidersHorizontal size={14} /> 政策</span>
-            <select value={policy} onChange={(event) => setPolicy(event.target.value)}>
-              <option value="all">全部</option>
-              <option value="pass">通过</option>
-              <option value="warning">警告</option>
-              <option value="blocked">拦截</option>
-              <option value="unchecked">未校验</option>
-            </select>
+            <GlassSelect
+              ariaLabel="政策"
+              value={policy}
+              onChange={setPolicy}
+              options={[
+                {value: "all", label: "全部"},
+                {value: "pass", label: "通过"},
+                {value: "warning", label: "警告"},
+                {value: "blocked", label: "拦截"},
+                {value: "unchecked", label: "未校验"}
+              ]}
+            />
           </label>
           <label>
             <span className="muted">排序</span>
-            <select value={sort} onChange={(event) => setSort(event.target.value as SortKey)}>
-              <option value="date_desc">最新优先</option>
-              <option value="date_asc">最早优先</option>
-              <option value="amount_desc">金额从高到低</option>
-              <option value="amount_asc">金额从低到高</option>
-            </select>
+            <GlassSelect
+              ariaLabel="排序"
+              value={sort}
+              onChange={(value) => setSort(value as SortKey)}
+              options={[
+                {value: "date_desc", label: "最新优先"},
+                {value: "date_asc", label: "最早优先"},
+                {value: "amount_desc", label: "金额从高到低"},
+                {value: "amount_asc", label: "金额从低到高"}
+              ]}
+            />
           </label>
           <label>
             <span className="muted">风险等级</span>
-            <select value={riskLevel} onChange={(event) => setRiskLevel(event.target.value)}>
-              <option value="all">全部</option>
-              <option value="high">高风险</option>
-              <option value="medium">中风险</option>
-              <option value="low">低风险</option>
-              <option value="none">未评估</option>
-            </select>
+            <GlassSelect
+              ariaLabel="风险等级"
+              value={riskLevel}
+              onChange={setRiskLevel}
+              options={[
+                {value: "all", label: "全部"},
+                {value: "high", label: "高风险"},
+                {value: "medium", label: "中风险"},
+                {value: "low", label: "低风险"},
+                {value: "none", label: "未评估"}
+              ]}
+            />
           </label>
           <label>
             <span className="muted">复核状态</span>
-            <select value={reviewStatus} onChange={(event) => setReviewStatus(event.target.value)}>
-              <option value="all">全部</option>
-              <option value="open">待处理</option>
-              <option value="claimed">已认领</option>
-              <option value="assigned">已指派</option>
-              <option value="waiting_employee">待员工补充</option>
-              <option value="appealing">申诉中</option>
-              <option value="resolved">已处理</option>
-              <option value="rejected">已退回</option>
-            </select>
+            <GlassSelect
+              ariaLabel="复核状态"
+              value={reviewStatus}
+              onChange={setReviewStatus}
+              options={[
+                {value: "all", label: "全部"},
+                {value: "open", label: "待处理"},
+                {value: "claimed", label: "已认领"},
+                {value: "assigned", label: "已指派"},
+                {value: "waiting_employee", label: "待员工补充"},
+                {value: "appealing", label: "申诉中"},
+                {value: "resolved", label: "已处理"},
+                {value: "rejected", label: "已退回"}
+              ]}
+            />
           </label>
           <label>
             <span className="muted">开始日期</span>

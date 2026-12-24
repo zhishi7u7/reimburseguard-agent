@@ -1,7 +1,7 @@
-import {useEffect, useState} from "react";
+import {useEffect, useRef, useState} from "react";
 import {Link} from "react-router-dom";
 import {useMutation, useQuery, useQueryClient} from "@tanstack/react-query";
-import {Bell, CheckCheck, UserRound} from "lucide-react";
+import {Bell, Check, CheckCheck, ChevronDown, UserRound} from "lucide-react";
 import {api} from "../lib/apiClient";
 import {getActor, setActor, subscribeActor, type ActorRole} from "../lib/actor";
 import type {NotificationItem} from "../types";
@@ -14,21 +14,60 @@ const ROLE_LABELS: Array<[ActorRole, string]> = [
 
 export function RoleSwitch() {
   const [actor, setLocalActor] = useState(getActor());
+  const [open, setOpen] = useState(false);
+  const rootRef = useRef<HTMLDivElement | null>(null);
   useEffect(() => subscribeActor(setLocalActor), []);
+  useEffect(() => {
+    if (!open) return;
+    const handlePointer = (event: PointerEvent) => {
+      if (!rootRef.current?.contains(event.target as Node)) setOpen(false);
+    };
+    const handleKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setOpen(false);
+    };
+    document.addEventListener("pointerdown", handlePointer);
+    document.addEventListener("keydown", handleKey);
+    return () => {
+      document.removeEventListener("pointerdown", handlePointer);
+      document.removeEventListener("keydown", handleKey);
+    };
+  }, [open]);
   return (
-    <label className="role-switch" title="切换操作身份；请求会携带 X-Actor-Role 和 X-Actor-Name 请求头">
-      <UserRound size={14} aria-hidden="true" />
-      <span>身份</span>
-      <select
-        aria-label="当前操作身份"
-        value={actor.role}
-        onChange={(event) => setLocalActor(setActor(event.target.value as ActorRole))}
+    <div className="role-switch" data-glass="true" ref={rootRef}>
+      <button
+        aria-expanded={open}
+        aria-haspopup="menu"
+        aria-label={`当前操作身份：${ROLE_LABELS.find(([value]) => value === actor.role)?.[1] || actor.role}`}
+        className="role-switch-trigger"
+        type="button"
+        onClick={() => setOpen((value) => !value)}
       >
-        {ROLE_LABELS.map(([value, label]) => (
-          <option key={value} value={value}>{label}</option>
-        ))}
-      </select>
-    </label>
+        <UserRound size={14} aria-hidden="true" />
+        <span className="role-switch-label">身份</span>
+        <strong>{ROLE_LABELS.find(([value]) => value === actor.role)?.[1] || actor.role}</strong>
+        <ChevronDown aria-hidden="true" className={open ? "is-open" : ""} size={14} />
+      </button>
+      {open && (
+        <div aria-label="切换操作身份" className="role-switch-menu" role="menu">
+          {ROLE_LABELS.map(([value, label]) => (
+            <button
+              aria-checked={actor.role === value}
+              className="role-switch-option"
+              key={value}
+              role="menuitemradio"
+              type="button"
+              onClick={() => {
+                setLocalActor(setActor(value as ActorRole));
+                setOpen(false);
+              }}
+            >
+              <span>{label}</span>
+              {actor.role === value && <Check aria-hidden="true" size={15} />}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
   );
 }
 

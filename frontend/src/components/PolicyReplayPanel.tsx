@@ -5,6 +5,7 @@ import {api} from "../lib/apiClient";
 import {humanizeError} from "../lib/humanizeError";
 import type {PolicyRecord, PolicyReplayResult} from "../types";
 import {Button} from "./Button";
+import {GlassSelect} from "./GlassSelect";
 import {StatusBadge} from "./StatusBadge";
 import {useToast} from "./ToastProvider";
 
@@ -63,26 +64,33 @@ export function PolicyReplayPanel({policies}: {policies: PolicyRecord[]}) {
       <div className="replay-controls">
         <label className="field">
           <span>基准版本（旧）</span>
-          <select aria-label="基准政策版本" value={baseId} onChange={(event) => setBaseId(event.target.value)}>
-            {policies.map((policy) => (
-              <option key={policy.id} value={policy.id}>{policy.name} · v{policy.version} · {policy.status}</option>
-            ))}
-          </select>
+          <GlassSelect
+            ariaLabel="基准政策版本"
+            value={baseId}
+            onChange={setBaseId}
+            options={policies.map((policy) => ({value: policy.id, label: `${policy.name} · v${policy.version} · ${policy.status}`}))}
+          />
         </label>
         <label className="field">
           <span>目标版本（新）</span>
-          <select aria-label="目标政策版本" value={targetId} onChange={(event) => setTargetId(event.target.value)}>
-            {policies.map((policy) => (
-              <option key={policy.id} value={policy.id}>{policy.name} · v{policy.version} · {policy.status}</option>
-            ))}
-          </select>
+          <GlassSelect
+            ariaLabel="目标政策版本"
+            value={targetId}
+            onChange={setTargetId}
+            options={policies.map((policy) => ({value: policy.id, label: `${policy.name} · v${policy.version} · ${policy.status}`}))}
+          />
         </label>
         <label className="field">
           <span>重放数据集</span>
-          <select aria-label="重放数据集" value={scope} onChange={(event) => setScope(event.target.value as "eval_cases" | "documents")}>
-            <option value="eval_cases">30 条合成评测用例</option>
-            <option value="documents">当前票据库</option>
-          </select>
+          <GlassSelect
+            ariaLabel="重放数据集"
+            value={scope}
+            onChange={(value) => setScope(value as "eval_cases" | "documents")}
+            options={[
+              {value: "eval_cases", label: "30 条合成评测用例"},
+              {value: "documents", label: "当前票据库"}
+            ]}
+          />
         </label>
       </div>
 

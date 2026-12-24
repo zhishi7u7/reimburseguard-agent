@@ -5,6 +5,7 @@ import {Download, FileSearch, Filter, RefreshCw} from "lucide-react";
 import {api} from "../lib/apiClient";
 import {Button} from "../components/Button";
 import {EmptyState} from "../components/EmptyState";
+import {GlassSelect} from "../components/GlassSelect";
 
 const EVENT_OPTIONS: Array<[string, string]> = [
   ["", "全部事件"],
@@ -73,9 +74,12 @@ export function AuditCenter() {
           </label>
           <label className="field">
             <span>事件类型</span>
-            <select value={eventType} onChange={(event) => setEventType(event.target.value)}>
-              {EVENT_OPTIONS.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-            </select>
+            <GlassSelect
+              ariaLabel="事件类型"
+              value={eventType}
+              onChange={setEventType}
+              options={EVENT_OPTIONS.map(([value, label]) => ({value, label}))}
+            />
           </label>
           <label className="field">
             <span>开始日期</span>

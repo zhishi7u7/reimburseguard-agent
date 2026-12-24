@@ -6,6 +6,7 @@ import {getActor, subscribeActor} from "../lib/actor";
 import {humanizeError} from "../lib/humanizeError";
 import type {DocumentRecord} from "../types";
 import {Button} from "./Button";
+import {GlassSelect} from "./GlassSelect";
 import {useToast} from "./ToastProvider";
 
 const FIELD_OPTIONS: Array<[string, string]> = [
@@ -59,9 +60,12 @@ export function FieldTracePanel({document}: {document: DocumentRecord}) {
         </div>
         <label className="field trace-select">
           <span>定位字段</span>
-          <select aria-label="选择溯源字段" value={field} onChange={(event) => setField(event.target.value)}>
-            {FIELD_OPTIONS.map(([value, label]) => <option key={value} value={value}>{label} · {value}</option>)}
-          </select>
+          <GlassSelect
+            ariaLabel="选择溯源字段"
+            value={field}
+            onChange={setField}
+            options={FIELD_OPTIONS.map(([value, label]) => ({value, label: `${label} · ${value}`}))}
+          />
         </label>
       </div>
       {traceQuery.isLoading ? (
@@ -244,10 +248,15 @@ export function ReviewWorkflowCard({document, onChanged}: {document: DocumentRec
           <div className="workflow-top-row">
             <label className="field">
               <span>快捷意见模板</span>
-              <select value={templateId} onChange={(event) => pickTemplate(event.target.value)}>
-                <option value="">选择模板自动填充</option>
-                {templates.map((item) => <option key={item.id} value={item.id}>{item.title}</option>)}
-              </select>
+              <GlassSelect
+                ariaLabel="快捷意见模板"
+                value={templateId}
+                onChange={pickTemplate}
+                options={[
+                  {value: "", label: "选择模板自动填充"},
+                  ...templates.map((item) => ({value: item.id, label: item.title}))
+                ]}
+              />
             </label>
             <label className="field">
               <span>指派给（财务同事）</span>

@@ -5,6 +5,7 @@ import {api} from "../lib/apiClient";
 import {humanizeError} from "../lib/humanizeError";
 import type {PrecheckResult} from "../types";
 import {Button} from "../components/Button";
+import {GlassSelect} from "../components/GlassSelect";
 import {StatusBadge} from "../components/StatusBadge";
 import {useToast} from "../components/ToastProvider";
 
@@ -102,14 +103,20 @@ export function Precheck() {
             <label className="field"><span>开票日期</span><input value={form.issue_date} onChange={(e) => set("issue_date", e.target.value)} placeholder="YYYY-MM-DD" /></label>
             <label className="field"><span>价税合计</span><input value={form.total_amount} onChange={(e) => set("total_amount", e.target.value)} /></label>
             <label className="field"><span>消费类别</span>
-              <select value={form.category} onChange={(e) => set("category", e.target.value)}>
-                {CATEGORIES.map((item) => <option key={item}>{item}</option>)}
-              </select>
+              <GlassSelect
+                ariaLabel="消费类别"
+                value={form.category}
+                onChange={(value) => set("category", value)}
+                options={CATEGORIES.map((item) => ({value: item, label: item}))}
+              />
             </label>
             <label className="field"><span>币种</span>
-              <select value={form.currency} onChange={(e) => set("currency", e.target.value)}>
-                {CURRENCIES.map((item) => <option key={item}>{item}</option>)}
-              </select>
+              <GlassSelect
+                ariaLabel="币种"
+                value={form.currency}
+                onChange={(value) => set("currency", value)}
+                options={CURRENCIES.map((item) => ({value: item, label: item}))}
+              />
             </label>
             <label className="field"><span>购买方名称</span><input value={form.buyer_name} onChange={(e) => set("buyer_name", e.target.value)} /></label>
             <label className="field"><span>购买方税号</span><input value={form.buyer_tax_id} onChange={(e) => set("buyer_tax_id", e.target.value)} /></label>

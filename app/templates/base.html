@@ -7,10 +7,39 @@
   <link rel="stylesheet" href="/static/styles.css">
 </head>
 <body>
+  <div class="lg-scene" aria-hidden="true">
+    <svg viewBox="0 0 1440 300" preserveAspectRatio="none">
+      <defs>
+        <linearGradient id="formSceneGrad" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stop-color="#e7f0ed" />
+          <stop offset="0.55" stop-color="#f1f4f1" />
+          <stop offset="1" stop-color="#f3f2ed" />
+        </linearGradient>
+        <radialGradient id="formSceneGlow" cx="0.78" cy="0.16" r="0.62">
+          <stop offset="0" stop-color="#c3dcd5" stop-opacity="0.82" />
+          <stop offset="1" stop-color="#e4efeb" stop-opacity="0" />
+        </radialGradient>
+      </defs>
+      <rect width="1440" height="300" fill="url(#formSceneGrad)" />
+      <rect width="1440" height="300" fill="url(#formSceneGlow)" />
+      <g fill="none" stroke="rgba(37,65,74,0.18)" stroke-width="1.3">
+        <path d="M-40 70 C 180 22, 340 118, 560 78 S 940 18, 1160 74 S 1370 118, 1500 56" />
+        <path d="M-40 110 C 190 64, 330 154, 570 114 S 960 54, 1170 108 S 1370 148, 1500 92" />
+        <path d="M-40 154 C 170 110, 360 190, 590 150 S 980 100, 1190 146 S 1390 184, 1500 132" />
+      </g>
+      <g fill="none" stroke="rgba(37,65,74,0.065)" stroke-width="1">
+        <line x1="0" y1="64" x2="1440" y2="64" /><line x1="0" y1="142" x2="1440" y2="142" /><line x1="0" y1="220" x2="1440" y2="220" />
+        <line x1="180" y1="0" x2="240" y2="300" /><line x1="480" y1="0" x2="540" y2="300" /><line x1="780" y1="0" x2="840" y2="300" /><line x1="1080" y1="0" x2="1140" y2="300" />
+      </g>
+    </svg>
+  </div>
   <header class="topbar">
     <a class="brand" href="/">
-      <span class="brand-mark">票</span>
-      <span>ReimburseGuard 智票风控 Agent</span>
+      <span class="brand-mark">盾</span>
+      <span class="brand-text">
+        <strong>ReimburseGuard</strong>
+        <small>智票风控 Agent</small>
+      </span>
     </a>
     <nav class="nav">
       <a href="/">处理台</a>
