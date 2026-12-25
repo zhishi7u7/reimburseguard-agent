@@ -1,0 +1,21 @@
+# reimburseguard-agent
+
+> ReimburseGuard 智票风控 Agent：面向中小企业的报销风控工作台，把票据处理主闭环建成可版本化的规则引擎与可解释的风险评分。
+> An expense reimbursement risk-control agent with a versioned rule engine and an explainable 0–100 risk score.
+
+## 主闭环
+
+上传 → OCR → 字段抽取 → 交易匹配 → 政策/风控 → 人工复核 → 确认 → 浏览器提交 → 审计留痕
+
+## 能力
+
+- **政策可配置**：规则库版本化，每条政策可追溯到版本。
+- **可解释风险评分**：0–100 分，带 evidence（命中了哪一条）。
+- **人工复核**：改值带 diff，保留改动痕迹。
+- **离线可复现评测台**：同样的输入得到同样的输出，可回归。
+- **技术栈**：FastAPI + SQLite；前端为 React SPA（Vite 预构建至 `app/static/spa`）；OCR 用 RapidOCR；LLM 兼容 DeepSeek/OpenAI 接口，无 Key 时以确定性规则兜底。
+
+## 文档
+
+- README：https://github.com/zhishi7u7/reimburseguard-agent#readme
+- 作者的其他项目索引：https://zhishi7u7.github.io/llms.txt
